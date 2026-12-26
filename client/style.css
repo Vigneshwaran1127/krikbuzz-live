@@ -1001,3 +1001,19 @@ pre {
 .tabs button {
   white-space: nowrap;
 }
+details {
+  margin-top: 14px;
+  color: var(--muted);
+  font-size: 13px;
+}
+summary {
+  cursor: pointer;
+  text-decoration: underline;
+}
+footer {
+  flex-wrap: wrap;
+  gap: 4px 14px;
+}
+footer span {
+  margin-right: auto;
+}

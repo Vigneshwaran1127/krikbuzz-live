@@ -1,4 +1,5 @@
 import { notifier, endpoint, subscription } from "./push.js";
+import { operations } from "./ops.js";
 import express, {
   type RequestHandler,
   type ErrorRequestHandler,
@@ -81,10 +82,11 @@ export function createApp(c: Config, provider?: Provider) {
   }
   const app = express(),
     server = createServer(app),
-    hub = streams(server, db, c.PUBLIC_ORIGIN),
+    hub = streams(server, db, c.PUBLIC_ORIGIN, c.TRUST_PROXY_HOPS),
     limits = new Limiter();
   const push = notifier(db, c);
   const ai = new Intelligence(db, c, hub.publish, provider);
+  const ops = operations(c, db, ai, hub.count);
   let timer: NodeJS.Timeout | undefined;
   function tick(outcome: Outcome = draw()) {
     const { match, delivery } = db.tick(outcome);
@@ -120,6 +122,7 @@ export function createApp(c: Config, provider?: Provider) {
     };
     advance();
     timer = setInterval(advance, c.TICK_MS);
+    if (c.NODE_ENV === "production") ops.check();
   }
   function limit(key: string, max: number, ms: number) {
     if (!limits.allow(key, max, ms))
@@ -143,7 +146,8 @@ export function createApp(c: Config, provider?: Provider) {
         "SELECT " + fields + " FROM users WHERE id=?",
         Number(payload.sub),
       )[0];
-    if (!user) throw new Problem(401, "Invalid session.");
+    if (!user || (user.role === "admin" && user.email !== c.ADMIN_EMAIL))
+      throw new Problem(401, "Invalid session.");
     res.locals.user = user;
     next();
   };
@@ -165,6 +169,10 @@ export function createApp(c: Config, provider?: Provider) {
               : ["ws:", "wss:"]),
           ],
           "upgrade-insecure-requests": c.NODE_ENV === "production" ? [] : null,
+          "frame-ancestors": ["'none'"],
+          "object-src": ["'none'"],
+          "form-action": ["'self'"],
+          "style-src": ["'self'"],
         },
       },
     }),
@@ -181,7 +189,7 @@ export function createApp(c: Config, provider?: Provider) {
         throw new Problem(403, "Unexpected origin.");
       next();
     },
-    express.json({ limit: "8kb" }),
+    express.json({ limit: "8kb", inflate: false }),
   );
   app.get("/api/health", (_req, res) => {
     const m = db.match();
@@ -217,7 +225,9 @@ export function createApp(c: Config, provider?: Provider) {
       )[0];
       if (
         action === "login" &&
-        (!(await bcrypt.compare(password, row?.hash ?? dummy)) || !row)
+        (!(await bcrypt.compare(password, row?.hash ?? dummy)) ||
+          !row ||
+          (row.role === "admin" && row.email !== c.ADMIN_EMAIL))
       )
         throw new Problem(401, "Invalid email or password.");
       const user: User = {
@@ -328,6 +338,7 @@ export function createApp(c: Config, provider?: Provider) {
     }),
   );
   app.post(base + "/predictions", guard, (req, res) => {
+    limit("pick" + res.locals.user.id, 60, 60000);
     const pick = db.predict(res.locals.user.id, prediction.parse(req.body));
     hub.publish({ type: "leaderboard", leaderboard: db.leaderboard() });
     res.status(201).json({ prediction: pick });
@@ -372,28 +383,29 @@ export function createApp(c: Config, provider?: Provider) {
     res.json({ ball: tick(outcome) });
   });
   app.get(base + "/admin", guard, admin, (_req, res) => {
-    const { seq, cycleId } = db.match();
     res.json({
-      seq,
-      cycleId,
+      ...ops.metrics(),
       running: !!timer,
-      clients: hub.count(),
       active: ai.active,
-      pending: db.rows<{ n: number }>(
-        "SELECT count(*) AS n FROM balls WHERE pending=1",
-      )[0].n,
       enabled: ai.enabled,
-      quota: ai.usage(),
-      failures: ai.failures,
       health: "ok",
-      rss: process.memoryUsage().rss,
-      cpu: process.cpuUsage(),
     });
   });
   app.use("/api", () => {
     throw new Problem(404, "Resource not found.");
   });
-  app.use(express.static("dist"));
+  app.use(
+    (req, _res, next) => {
+      if (
+        !/^\/(?:index\.html|sw\.js|icon(?:192|512)\.png|manifest\.webmanifest|mark\.svg|stadium\.jpg|assets\/[\w-]+\.(?:css|woff2|js))?$/.test(
+          req.path,
+        )
+      )
+        throw new Problem(404, "Resource not found.");
+      next();
+    },
+    express.static("dist", { dotfiles: "deny" }),
+  );
   const error: ErrorRequestHandler = (err, _req, res, _next) => {
     if (res.headersSent) {
       _next(err);
@@ -405,6 +417,8 @@ export function createApp(c: Config, provider?: Provider) {
       res.status(400).json({ error: "Check your input and try again." });
     else if (err.status === 413)
       res.status(413).json({ error: "Body too large." });
+    else if (err.status === 415)
+      res.status(415).json({ error: "Unsupported encoding." });
     else {
       console.error("Request failed", err.code ?? "internal");
       res.status(500).json({ error: "Service unavailable." });
@@ -417,6 +431,7 @@ export function createApp(c: Config, provider?: Provider) {
     db,
     hub,
     ai,
+    ops,
     tick,
     start,
     async close() {
@@ -428,6 +443,7 @@ export function createApp(c: Config, provider?: Provider) {
       hub.close();
       if (server.listening)
         await new Promise<void>((resolve) => server.close(() => resolve()));
+      await ops.close();
       db.db.close();
     },
   };

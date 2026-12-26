@@ -1,4 +1,5 @@
 import type { Server } from "node:http";
+import { isIP } from "node:net";
 import { WebSocketServer, WebSocket } from "ws";
 import type { Store } from "./store.js";
 import type { Ball } from "../shared/game.js";
@@ -18,7 +19,13 @@ type Peer = {
   buffer: Ball[] | null;
 };
 export const congested = (size: number) => size > 1024 * 1024;
-export function streams(server: Server, store: Store, origin?: string) {
+export function streams(
+  server: Server,
+  store: Store,
+  origin?: string,
+  proxyHops = 0,
+) {
+  const addresses = new Map<string, { active: number; attempts: number[] }>();
   const wss = new WebSocketServer({
     noServer: true,
     maxPayload: 1024,
@@ -62,6 +69,24 @@ export function streams(server: Server, store: Store, origin?: string) {
   }
   server.on("upgrade", (req, socket, head) => {
     socket.on("error", () => socket.destroy());
+    const forwarded = req.headers["x-forwarded-for"]
+      ?.toString()
+      .split(",")
+      .at(-proxyHops)
+      ?.trim();
+    const ip =
+      proxyHops && forwarded && isIP(forwarded)
+        ? forwarded
+        : (req.socket.remoteAddress ?? "unknown");
+    const now = Date.now();
+    const group = addresses.get(ip) ?? { active: 0, attempts: [] as number[] };
+    group.attempts = group.attempts.filter((t) => t > now - 60000);
+    if (group.active >= 128 || group.attempts.length >= 240) {
+      socket.end("HTTP/1.1 429 Too Many Requests\r\nConnection: close\r\n\r\n");
+      return;
+    }
+    group.attempts.push(now);
+    addresses.set(ip, group);
     let url: URL;
     try {
       url = new URL(req.url ?? "", "http://localhost");
@@ -69,6 +94,13 @@ export function streams(server: Server, store: Store, origin?: string) {
       return socket.destroy();
     }
     const room = rooms.get(url.searchParams.get("matchId") ?? "");
+    if (
+      url.searchParams.getAll("matchId").length !== 1 ||
+      url.searchParams.getAll("since").length > 1
+    ) {
+      socket.end("HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n");
+      return;
+    }
     const since = cursor(
       url.searchParams.get("since") ?? String(store.match().seq),
     );
@@ -84,10 +116,14 @@ export function streams(server: Server, store: Store, origin?: string) {
       return;
     }
     wss.handleUpgrade(req, socket, head, (ws) => {
+      group.active++;
       const p: Peer = { socket: ws, last: since, alive: true, buffer: [] };
       room.add(p);
       ws.on("error", () => ws.terminate())
-        .on("close", () => room.delete(p))
+        .on("close", () => {
+          group.active--;
+          room.delete(p);
+        })
         .on("pong", () => {
           p.alive = true;
         })
@@ -121,6 +157,9 @@ export function streams(server: Server, store: Store, origin?: string) {
     });
   });
   const heartbeat = setInterval(() => {
+    for (const [ip, g] of addresses)
+      if (!g.active && g.attempts[g.attempts.length - 1] <= Date.now() - 60000)
+        addresses.delete(ip);
     for (const room of rooms.values())
       for (const p of room) {
         if (!p.alive) p.socket.terminate();

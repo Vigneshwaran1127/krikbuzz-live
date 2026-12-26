@@ -48,6 +48,35 @@ function Dialog({
     </dialog>
   );
 }
+function Privacy() {
+  return (
+    <>
+      <p>
+        This interview demo uses fictional teams and simulated deliveries.
+        Anyone can read the scoreboard, chat, public display names and ranking.
+        Use a nickname and a unique password.
+      </p>
+      <p>
+        We store your email and password hash to sign you in, plus your picks
+        and approved chat. We temporarily count requests by network address or
+        account to limit abuse. Wicket alerts store a device subscription until
+        removal. Turn alerts off in Profile.
+      </p>
+      <p>
+        Chat messages are sent to Google Gemini for moderation. Supported
+        questions and simulated facts may also go to Gemini. Free-tier inputs
+        may be used to improve Google products. Never enter sensitive
+        information. Optional voice input may use your browser’s speech service.
+      </p>
+      <p>
+        This browser saves your session and a public score snapshot. Sign out on
+        shared devices. The event runs through January 31, 2027. The operator
+        plans to remove demo accounts and messages at teardown, including
+        backups after verification.
+      </p>
+    </>
+  );
+}
 function Access({
   register,
   change,
@@ -106,7 +135,13 @@ function Access({
         />
       </label>
       {register && (
-        <small>At least 8 characters with letters and numbers.</small>
+        <>
+          <small>At least 8 characters with letters and numbers.</small>
+          <details>
+            <summary>Privacy and public display names</summary>
+            <Privacy />
+          </details>
+        </>
       )}
       {error && <p role="alert">{error}</p>}
       <button className="primary wide" disabled={busy}>
@@ -323,7 +358,11 @@ function App() {
               </aside>
             </div>
             <footer>
-              Match #{data.match.cycleId} · Delivery #{data.match.seq}{" "}
+              <span>
+                Simulated match #{data.match.cycleId} · Delivery #
+                {data.match.seq}
+              </span>
+              <button onClick={() => show("Privacy")}>Privacy</button>
               <button onClick={() => show("How to play")}>
                 About this simulation
               </button>
@@ -333,7 +372,9 @@ function App() {
       </main>
       {modal && (
         <Dialog title={modal} close={() => show("")}>
-          {modal === "How to play" ? (
+          {modal === "Privacy" ? (
+            <Privacy />
+          ) : modal === "How to play" ? (
             <>
               <p>
                 Follow two fictional teams in a continuous simulation. Scores

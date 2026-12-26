@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { randomBytes } from "node:crypto";
+import { resolve, relative, isAbsolute } from "node:path";
 const int = (min: number, max: number, value: number) =>
   z.coerce.number().int().min(min).max(max).default(value);
 export function config(env: NodeJS.ProcessEnv) {
@@ -9,9 +10,11 @@ export function config(env: NodeJS.ProcessEnv) {
         .enum(["development", "production", "test"])
         .default("development"),
       PORT: int(1, 65535, 3000),
+      BIND_HOST: z.enum(["127.0.0.1", "0.0.0.0"]).optional(),
       TICK_MS: int(200, 3000, 2500),
       OVERS: int(1, 20, 20),
       DB_FILE: z.string().min(1).default("data/krikbuzz.sqlite"),
+      BACKUP_HOURS: int(0, 168, 24),
       JWT_SECRET: z.string().default(""),
       ADMIN_EMAIL: z.string().trim().toLowerCase().default(""),
       ADMIN_PASSWORD: z.string().default(""),
@@ -39,7 +42,21 @@ export function config(env: NodeJS.ProcessEnv) {
     throw Error("Set a production secret, HTTPS origin and persistent file");
   if (c.PUBLIC_ORIGIN && new URL(c.PUBLIC_ORIGIN).origin !== c.PUBLIC_ORIGIN)
     throw Error("Origin must exclude paths");
+  if (c.DB_FILE !== ":memory:") {
+    for (const webRoot of ["public", "dist"]) {
+      const path = relative(resolve(webRoot), resolve(c.DB_FILE));
+      if (!isAbsolute(path) && !path.startsWith(".."))
+        throw Error("Keep SQLite outside served directories");
+    }
+  }
   if (!c.JWT_SECRET) c.JWT_SECRET = randomBytes(48).toString("hex");
+  if (
+    c.NODE_ENV === "production" &&
+    (new Set(c.JWT_SECRET).size < 12 ||
+      c.JWT_SECRET === c.GEMINI_API_KEY ||
+      c.JWT_SECRET === c.ADMIN_PASSWORD)
+  )
+    throw Error("Generate an independent random JWT secret");
   if (c.JWT_SECRET.length < 32) throw Error("Secret too short");
   if (
     (c.ADMIN_EMAIL || c.ADMIN_PASSWORD) &&

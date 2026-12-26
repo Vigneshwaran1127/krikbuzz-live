@@ -26,6 +26,8 @@ export function gemini(c: Config): Provider | undefined {
           body: JSON.stringify({
             contents: [{ role: "user", parts: [{ text: prompt }] }],
             generationConfig: {
+              maxOutputTokens: 512,
+              thinkingConfig: { thinkingLevel: "minimal" },
               responseMimeType: "application/json",
               responseJsonSchema: schema,
               temperature: 0.2,

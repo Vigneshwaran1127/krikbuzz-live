@@ -1,5 +1,5 @@
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, chmodSync } from "node:fs";
 import { dirname } from "node:path";
 import {
   initial,
@@ -27,9 +27,11 @@ export class Problem extends Error {
 export class Store {
   db: DatabaseSync;
   constructor(file: string, overs: number) {
-    if (file !== ":memory:") mkdirSync(dirname(file), { recursive: true });
+    if (file !== ":memory:")
+      mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
     this.db = new DatabaseSync(file);
     try {
+      if (file !== ":memory:") chmodSync(file, 0o600);
       this.db.exec(`
  PRAGMA locking_mode=EXCLUSIVE;
  PRAGMA journal_mode=WAL;

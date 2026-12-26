@@ -1,0 +1,29 @@
+[Unit]
+Description=Krikbuzz Live simulated competition match
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=120
+StartLimitBurst=10
+
+[Service]
+User=krikbuzz
+Group=krikbuzz
+WorkingDirectory=/opt/krikbuzz/current
+EnvironmentFile=/etc/krikbuzz/production.env
+ExecStart=/usr/local/bin/node build/server/main.js
+Restart=always
+RestartSec=3
+TimeoutStopSec=45
+StateDirectory=krikbuzz
+StateDirectoryMode=0700
+UMask=0077
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+NoNewPrivileges=yes
+ReadWritePaths=/var/lib/krikbuzz
+LimitNOFILE=8192
+MemoryMax=500M
+
+[Install]
+WantedBy=multi-user.target
