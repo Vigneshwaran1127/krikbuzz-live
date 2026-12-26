@@ -1,5 +1,7 @@
 # Krikbuzz Live HTTP and WebSocket contract
 
+Public base URL [https://krikbuzz-live.129-153-124-89.sslip.io](https://krikbuzz-live.129-153-124-89.sslip.io). All games, teams, scores and player statistics are simulated.
+
 Send JSON with `Content-Type: application/json`. The single public match identifier is `demo`. Use `Authorization: Bearer <token>` where a fan or admin is required. A fan endpoint also accepts an admin. Numbers are JSON numbers. All timestamps exposed by the match feed are Unix milliseconds. Server time decides locks.
 
 ## Routes
@@ -21,7 +23,7 @@ Send JSON with `Content-Type: application/json`. The single public match identif
 | POST /api/matches/:id/chat              | Fan    | text, 1–300 trimmed characters                                                        | 201 `{message:Chat}`                                                                                                                                                                 |
 | POST /api/matches/:id/ask               | Public | question, 1–250 trimmed characters                                                    | 200 `{answer,seq,ai}`, including unsupported questions                                                                                                                               |
 | POST /api/matches/:id/simulate          | Admin  | Empty object or optional outcome                                                      | 200 `{ball:Ball}`, commits one extra delivery                                                                                                                                        |
-| GET /api/matches/:id/admin              | Admin  | None                                                                                  | 200 `{seq,cycleId,running,clients,active,pending,enabled,quota:{day,minute},failures,health,rss,cpu:{user,system}}`                                                                  |
+| GET /api/matches/:id/admin              | Admin  | None                                                                                  | 200 `{seq,cycleId,running,clients,active,pending,enabled,quota:{day,minute},failures,health,rss,cpu:{user,system},ageMs,uptime,storage,limits,cooldownMs}`                           |
 | POST /api/matches/:id/push              | Fan    | endpoint, keys with auth and p256dh from a browser subscription                       | 200 `{"subscribed":true}`                                                                                                                                                            |
 | DELETE /api/matches/:id/push            | Fan    | endpoint                                                                              | 200 `{"subscribed":false}`, removes owned endpoint if present                                                                                                                        |
 
@@ -161,4 +163,4 @@ Connect to `ws://localhost:3000/ws?matchId=demo&since=100` or use `wss` on HTTPS
 
 HTTP API errors return `{"error":"message"}`. Codes include 400 for malformed or invalid fields, 401 for missing, bad or expired credentials, 403 for admin or origin violations, 404 for unknown routes or matches, 409 for duplicate signup or duplicate, stale or locked over, 413 above 8 KiB, 422 for disallowed chat, 429 for throttling, 500 for unexpected service errors and 503 for unavailable moderation, push or stalled health. A broken replay response must be retried from the last applied cursor.
 
-Per-minute IP limits are 10 signups, 15 logins, 30 asks and 30 REST replays. Admin ticks are limited to 10 per IP per 10 seconds. Push creation allows 5 per user per minute. Chat permits 5 valid submissions per user in a sliding 10 seconds, including rejected moderation attempts. These counters live in the single process.
+Per-minute IP limits are 10 signups, 15 logins, 30 asks and 30 REST replays. Admin ticks are limited to 10 per IP per 10 seconds. Push creation allows 5 per user per minute. Chat permits 5 valid submissions per user in a sliding 10 seconds, including rejected moderation attempts. Prediction submission allows 60 per user per minute. WebSocket upgrades return 429 after 240 attempts per minute or at 128 active connections per source IP. These counters live in the single process. Rolling Gemini attempt counts persist across restarts.

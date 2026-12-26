@@ -19,6 +19,12 @@ flowchart LR
   W --> F
 ```
 
+## Production path
+
+A browser opens the [simulated match](https://krikbuzz-live.129-153-124-89.sslip.io) over TLS. Caddy terminates HTTPS and WSS, then forwards both to a single loopback listener on the Phoenix VM. One proxy hop is trusted. The Ubuntu systemd unit reads secrets outside the release, runs as an unprivileged user and restarts after an unexpected exit. Swapping code under /opt leaves the database under /var/lib intact.
+
+[Operations](server/ops.ts) records process memory and CPU, sequence age, sockets, pending commentary, quota and storage every 15 minutes. A daily online snapshot is written to a private staging file, then atomically replaces the previous copy. This protects against a damaged active ledger. The [operator backup](ops/backup.ps1) independently checks an off-host copy. Recovery is manual and limited to the most recent surviving snapshot. See [the runbook](DEPLOYMENT.md) and [security controls](SECURITY.md).
+
 ## Code boundaries
 
 - [shared/game.ts](shared/game.ts) defines teams, outcome probabilities, integer scoring, types, rates and prediction rules. The function deliver returns a new match plus a ball without modifying the old match.
@@ -118,4 +124,4 @@ The server pings every 20 seconds. Missing pong, a backlog above 1 MiB or an ove
 
 ## Scale boundary
 
-At 100,000 fans, this process would reject connections at its configured cap first. Raising it alone would expose descriptor, TLS, queue memory, serialization, bandwidth and replay pressure. Large score frames and per-peer serialization are costly. A future design would pre-serialize shared frames, send compact deltas, partition gateway rooms behind a load balancer, coordinate a fenced simulator owner, publish through Redis, store replay in a shared indexed log, share rate limits and cache immutable results. Redis Pub/Sub alone cannot replay missed events. Monitor seq age, send backlog, event-loop delay, DB commit latency, provider failures, egress and replay lag. Two-instance G1 is unimplemented. The measured local run used 50 clients.
+At 100,000 fans, this process would reject connections at its configured cap first. Raising it alone would expose descriptor, TLS, queue memory, serialization, bandwidth and replay pressure. Large score frames and per-peer serialization are costly. A future design would pre-serialize shared frames, send compact deltas, partition gateway rooms behind a load balancer, coordinate a fenced simulator owner, publish through Redis, store replay in a shared indexed log, share rate limits and cache immutable results. Redis Pub/Sub alone cannot replay missed events. Monitor seq age, send backlog, event-loop delay, DB commit latency, provider failures, egress and replay lag. Two-instance G1 is unimplemented. Both local and public tests used 50 clients. See [timings](TEST_REPORT.md).

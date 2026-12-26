@@ -1,6 +1,55 @@
 # Verification record
 
-Local runs on 27 December 2026 IST. Windows, Node 26.13.1, npm 11.20, built Vite assets, Chrome through Playwright and disposable SQLite fixtures. Source at the application milestone 1e49bcb plus the browser gap test. No production measurements.
+## Live release on 27 December 2026 IST
+
+[Phoenix deployment](https://krikbuzz-live.129-153-124-89.sslip.io) · [GitHub runtime commit 54dc3ee](https://github.com/Vigneshwaran1127/krikbuzz-live/tree/54dc3eee6a0eb98fbd73d558357c3f3712215432). Ubuntu 24.04, Node 24.24.0, one SQLite database and Caddy. Remote checks originated on a separate Windows machine. Evidence here is a point-in-time observation.
+
+| Scenario              | Observed production result                                                                                                                                                                                                                                                                                                                                                                                 |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| HTTPS and discovery   | Home page and exact health JSON passed, demo listed, WSS live frames and REST replay matched at seq 56–59 and again at 147–150 after restart.                                                                                                                                                                                                                                                              |
+| Continuous simulation | The full replay through 284 was contiguous across two match cycles. Median interval 2,500 ms, p95 2,501 ms. One interval exceeded three seconds, 3,240 ms at seq 98 around the controlled restart. The sample includes one manual admin ball. The simulator continued with zero connected fans.                                                                                                            |
+| Accounts and roles    | Fan signup ignored requested admin role. Duplicate signup 409, wrong login 401, both roles logged in. Identity with and without a token returned 200 and 401. Anonymous and fan simulation returned 401 and 403. A fan could not read admin metrics. Admin simulation succeeded.                                                                                                                           |
+| Prediction            | Invalid bucket 400, one valid pick 201, repeat 409. Cycle 1 innings 1 over 14 settled in the 6–10 bucket for 10 points. Prediction history and leaderboard reflected the result. The test fan is labeled Match QA.                                                                                                                                                                                         |
+| Chat                  | Anonymous post 401. A server-side word filter rejected abuse with 422. A benign message passed real Gemini moderation, was stored, broadcast and recovered after restart. The separate hostile model example was tested with the real provider locally.                                                                                                                                                    |
+| Ask and commentary    | Gemini-assisted answer at seq 78 matched Chennai Comets 124/2 after 12.4 overs. A request to invent a final score returned the exact refusal. Replay through 284 had 270 AI statuses and 14 factual fallbacks. AI counts include cached equivalent wording. Both completed innings stored exactly three highlights with AI selection.                                                                      |
+| Streams               | Observed ball, match_state, commentary, leaderboard, chat and prediction frames. The summary was verified via snapshot. Separate history page returned the prior 50 balls.                                                                                                                                                                                                                                 |
+| Public browser        | Fresh headless Chrome context. All available tabs at 320, 375, 390, 768, 1024 and 1440 px fit without document overflow. Simulated label, Privacy and Join checked. Offline reload showed stale data and advanced by at least two balls on reconnect. No page exceptions.                                                                                                                                  |
+| Restart and backup    | Live SQLite quick_check passed at seq 95 with one chat and one pick. A controlled service restart preserved both logins, a prior delivery timestamp, the pick and chat. Seq advanced from the recorded 77 to 105. A separate off-host snapshot at seq 186 passed SHA-256 comparison, quick_check and matching ledger count, max and saved seq. Full VM power loss and disaster restore were not exercised. |
+| Resource sample       | At seq 286 service uptime was 473 s since restart, RSS 107,421,696 bytes, DB 241,664 bytes, WAL 4,120,032 bytes, free 46,715,879,424 bytes. 20 of 400 rolling daily provider attempts in this database, zero pending jobs, no active cooldown.                                                                                                                                                             |
+
+### Production WebSocket latency
+
+Each external run opened 50 standard WSS sockets, disconnected 10 for at least three deliveries, then resumed using each cursor. No missing, duplicate or out-of-order deliveries. Each calibrated run replayed 30 missed frames. Timings below are in milliseconds from ball creation through client receipt. Replay age is excluded. The longer run includes 700 observations on 14 balls seen live by all 50 clients.
+
+| Path and sequence                                     | Samples | Min | Median | p95 |  p99 |  Max |
+| ----------------------------------------------------- | ------: | --: | -----: | --: | ---: | ---: |
+| Windows to public WSS, 108–119                        |     470 | 124 |    133 | 191 |  591 | 1043 |
+| Windows to public WSS, 135–145                        |     420 | 124 |    132 | 183 |  294 | 1190 |
+| Extended public WSS, 165–182                          |     820 | 123 |    137 | 250 | 1114 | 1178 |
+| Extended subset with all 50 receiving live            |     700 | 123 |    136 | 250 | 1003 | 1178 |
+| VM clients via local Caddy TLS, 50 sockets × 10 balls |     500 |   3 |      6 |  11 |   12 |   12 |
+
+**Sub-second target partially met.** Estimated delays reached one second or more on 17 of 820 live observations in the extended run. Replay age had a median of 3,504 ms, reflecting the planned disconnect. The VM check included TLS through the same proxy and used one clock. It excludes the external route. These tests do not establish the cause of individual outliers or a global latency guarantee.
+
+The first remote sequence check (64–73) passed, but clock skew made its raw median −18,366 ms unusable. [Calibration](tests/clock.ts) measures six authenticated round trips before and six after. For each sample, server time equals the timestamp of the matching ball plus admin-reported age. Subtracting local receive and send times gives lower and upper offset bounds. The midpoint of their intersection estimates the offset under a stable clock assumption. Corrections for the three runs were +18,501, +18,500 and +18,504 ms respectively. The extended interval was +18,378 to +18,630 ms, about ±126 ms uncertainty. Sub-second classifications are estimates. No system clock was changed.
+
+### Reproduction on the owner's deployment
+
+```sh
+URL="https://krikbuzz-live.129-153-124-89.sslip.io"
+npm run smoke -- "$URL"
+npm run load -- "$URL" --clock --extended
+node --import tsx tests/public-ui.ts "$URL"
+node --import tsx tests/production.ts "$URL" status
+```
+
+The public smoke test and ordinary load script require no sign-in. Use a load target only with permission. The optional calibration and production checks require the exact HTTPS origin in the owner's ignored .env.production. The status check uses the existing test fan. The explicit contracts mode creates a fan, admin delivery, immutable prediction and public message and consumes free AI requests. Use it only on an approved deployment. The after mode compares saved evidence after an authorized restart. Keep .tmp private. A test-script ordering error in a follow-up identity check was corrected and that check rerun successfully.
+
+## Local checks
+
+Final rerun on 27 December passed **11 unit and 17 integration tests**, the build, **11 Playwright tests** and 50 local connections with 10 reconnects. The 420 live receipts had min/median/p95/p99/max of 5/8/9/9/9 ms. The final suite includes public-root isolation, WebSocket origin and read-only handling, and SQLite backup integrity in addition to the earlier checks below. See [security scope](SECURITY.md).
+
+Earlier local runs on 27 December 2026 IST. Windows, Node 26.13.1, npm 11.20, built Vite assets, Chrome through Playwright and disposable SQLite fixtures. Source at the application milestone 1e49bcb plus the browser gap test. These earlier measurements cover local fixtures only.
 
 | Check                         | Command                                   | Expected                                                                                                            | Actual                                                                                                                                       | Result  |
 | ----------------------------- | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
@@ -17,7 +66,6 @@ Local runs on 27 December 2026 IST. Windows, Node 26.13.1, npm 11.20, built Vite
 | Dependency review             | npm audit --audit-level=moderate          | inspect known advisories                                                                                            | npm reported 0 vulnerabilities at inspection                                                                                                 | Pass    |
 | Credential check              | npm run secrets and git check-ignore .env | private files ignored, no known local secrets or recognized credential signatures in staged text or local history   | clean at both code pushes                                                                                                                    | Pass    |
 | Real background notifications | compatible device and HTTPS               | permission, delivery, click and unsubscribe                                                                         | backend subscription, fake send and expiry tested. No real push provider or device test                                                      | Pending |
-| Deployment                    | approved remote host                      | HTTPS, WSS, always-on persistent storage and public test reruns                                                     | no approved host supplied. Docker CLI unavailable here                                                                                       | Blocked |
 
 ## Fan-out on loopback
 
@@ -34,6 +82,4 @@ Latency is client receipt time minus the server's creation timestamp, including 
 
 ## Limitations and fixes
 
-A local module import mismatch with web-push 4 was corrected to named exports. Manifest placement and an incorrectly placed SQL index were corrected before the final build. A Vite environment issue had included development React. Isolating the build reduced JS from roughly 476 to 252 kB. Browser tests used isolated fake provider responses, separate from the real Gemini requests. Pressure threshold coverage is a unit test, not sustained network saturation. Recovery recreates a service on the same file, not a host power failure. Offline reload was exercised in Chromium. Installation on a physical phone, microphone permission, network partition soak, cross-browser push and production deployment remain unverified. A dependency or signature scan is not a security guarantee.
-
-For release, append the host, commit, clock reference, public smoke/load results and manual verification from [DEPLOYMENT.md](DEPLOYMENT.md). Do not copy loopback numbers into a production result.
+A local module import mismatch with web-push 4 was corrected to named exports. Manifest placement and an incorrectly placed SQL index were corrected before the final build. A Vite environment issue had included development React. Isolating the build reduced JS from roughly 476 to 252 kB. Browser tests used isolated fake provider responses, separate from the real Gemini requests. Pressure threshold coverage is a unit test, not sustained network saturation. Recovery recreates a service on the same file, not a host power failure. Offline reload was exercised in Chromium. Installation on a physical phone, microphone permission, network partition soak, cross-browser push and long-term availability remain unverified. A dependency or signature scan is not a security guarantee.

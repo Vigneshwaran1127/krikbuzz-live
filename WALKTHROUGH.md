@@ -2,6 +2,13 @@
 
 Start with a single ball. A timer chooses its outcome. The cricket rules calculate a new score. SQLite saves the ball, current score and prediction outcomes in one transaction. The server emits a WebSocket frame. The browser renders it. Commentary arrives separately. Every technical section of the presentation can be explained by following this path.
 
+## Two-minute public demonstration
+
+1. Open [the live deployment](https://krikbuzz-live.129-153-124-89.sslip.io) in a fresh browser. Point to the simulated match label, sequence and changing scoreboard. Explain that the 2.5 s timer runs without a viewer.
+2. Pick a future over as a fan. Try locking it twice in the local test. Watch the standings update after settlement. Keep credentials off screen. Open Ask and compare the answer's sequence with that delivery.
+3. Disconnect temporarily. Explain the stale indicator, last applied cursor, high-water mark and catch-up barrier. Compare the [production load runs](TEST_REPORT.md) with the VM-local measurements. A replay's age includes offline time.
+4. Show [the service unit](ops/krikbuzz.service) and [backup code](server/ops.ts). The VM runs a single writer. A new release changes the code directory while the same protected SQLite file retains the current match, picks and AI budget. The restart test crossed a 3.24 s interval and kept all prior delivery IDs.
+
 ## Run the exercise
 
 Use Node 24.14+ and npm. From the project root run `npm ci`, `npm run build` and `npm start`. Visit [localhost:3000](http://localhost:3000). If an instance is already running, use that one. The service deliberately prevents a second owner of the same database. See [the environment table](DEPLOYMENT.md) for a private secret, Gemini key and optional admin seed. With no provider key, Ask still calculates facts, commentary shows fallback and chat is unavailable.
@@ -173,13 +180,13 @@ Future work would put gateways behind a WebSocket-aware load balancer and share 
 38. **How do you prevent fabricated shot direction?** The commentary grammar permits only supplied event details and approved verbs.
 39. **How are calls bounded?** A concurrency cap, a bounded batch, rolling counters, timeouts, cooldown and retries limit provider traffic.
 40. **Why reserve quota for chat?** A supported question can be answered from stored data. Chat must pass the AI gate.
-41. **What does your p95 mean?** At least 95% of measured live receipt delays were at or below 9 ms in the local test.
+41. **What does your p95 mean?** The 95th percentile was 9 ms on the development machine and an estimated 250 ms in the longer public test. That external run included 17 receipts of one second or more. Clock calibration used both ends of the test.
 42. **Why exclude replay age from live latency?** Replayed balls were generated while the fan was intentionally offline.
 43. **What did the browser test actually verify?** It drove Chrome through responsive panels, account and fan actions, errors, gap repair, offline reload and mocked speech.
 44. **Is speech recognition required?** No. A user can edit or type the question and send it through the same HTTP route.
 45. **Why not cache the authenticated API?** A shared browser could expose private responses. The worker uses a static asset allowlist.
 46. **Why is a public repository insufficient?** The evaluator needs a running HTTPS process with WSS, storage and continuous delivery.
 47. **What does Redis solve?** It can distribute events and shared limits across future gateways, while durable replay still needs storage.
-48. **What remains to prove?** Real hosting, public contract and load tests, long-term availability, real device push and microphone behavior, and the candidate's own code review.
+48. **What remains to prove?** Long-term availability, consistently sub-second internet delivery, actual device push and microphone behavior, and my own code review.
 
 Rehearse with the source open. Point to the actual function and test before making each claim. Never imply that a proposed deployment or scale design has already been verified.

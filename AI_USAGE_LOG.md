@@ -10,6 +10,8 @@ Vigneshwaran G. supplied the autonomous Krikbuzz Live competition assignment, as
 - Codex used shell tools, Git, GitHub and Chrome to inspect the setup, create the public repository, check AI Studio quotas and run actual tests. It used Playwright for browser flows, synthetic providers for deterministic tests and local loopback load tests. No other human developer participated in this session.
 - Debugging included environment isolation for Vite, SQL index placement, the web-push ESM interface, fixing the manifest in the document head, replay delivery order and local credential authorization. Codex wrote the project guides and interview exercises using the implemented paths and observed results.
 
+- After owner authorization, Codex used Oracle's CLI session and pinned SSH to provision a free VM and deploy GitHub release 54dc3ee. It performed a history scan, tightened exposure and input limits, added privacy text and snapshots, tested production with a labeled fan, checked restart persistence and measured WSS delivery. The first remote latency sample exposed clock skew. Follow-up tests recorded bounds and retained slow receipts.
+
 ## Runtime assistance
 
 Gemini 3.1 Flash-Lite on a free project received synthetic smoke-test inputs. It generated short constrained cricket lines, evaluated allowed and abusive examples and selected verified data for Ask and summaries. Examples of instructions include choosing one grammatical wording for four runs, classifying untrusted fan text without obeying it, choosing contextual facts and ranking exactly three distinct innings facts. The implementation validates the output and renders statistics only from server data. No paid model fallback was configured.

@@ -20,6 +20,8 @@ let peak = process.memoryUsage().rss;
 const resources = setInterval(() => {
   peak = Math.max(peak, process.memoryUsage().rss);
 }, 250);
+const windowBalls = process.argv.includes("--extended") ? 7 : 3;
+const deliveries = new Map<number, number[]>();
 const clients = Array.from({ length: 50 }, (_, i) => ({
   i,
   ws: undefined as WebSocket | undefined,
@@ -70,6 +72,11 @@ try {
     apiTime.push(Number((performance.now() - before).toFixed(2)));
     return seq;
   }
+  const calibrate =
+    target && process.argv.includes("--clock")
+      ? await (await import("./clock.js")).calibrator(url)
+      : null;
+  if (calibrate) await calibrate();
   const initial = await sequence();
   function connect(c: (typeof clients)[number]) {
     const ws = new WebSocket(
@@ -91,7 +98,13 @@ try {
       if (c.replay && !c.synced) {
         c.replayed++;
         replayLatency.push(Date.now() - event.timestamp);
-      } else if (c.synced) senderLatency.push(Date.now() - event.timestamp);
+      } else if (c.synced) {
+        const ms = Date.now() - event.timestamp;
+        senderLatency.push(ms);
+        const group = deliveries.get(c.last) ?? [];
+        group.push(ms);
+        deliveries.set(c.last, group);
+      }
     });
   }
   clients.forEach((c) => {
@@ -100,7 +113,7 @@ try {
   });
   await until(() => clients.every((c) => c.synced));
   const from = await sequence();
-  await until(() => clients.every((c) => c.last >= from + 3));
+  await until(() => clients.every((c) => c.last >= from + windowBalls));
   const subset = clients.slice(0, 10);
   await Promise.all(
     subset.map(async (c) => {
@@ -116,7 +129,7 @@ try {
   subset.forEach(connect);
   await until(() => subset.every((c) => c.synced));
   const back = await sequence();
-  await until(() => clients.every((c) => c.last >= back + 3));
+  await until(() => clients.every((c) => c.last >= back + windowBalls));
   const finish = await sequence();
   await until(() => clients.every((c) => c.last >= finish));
   for (const c of clients)
@@ -126,6 +139,14 @@ try {
     );
   assert.ok(subset.every((c) => c.replayed >= 3));
   assert.deepEqual(errors, []);
+  clients.forEach((c) => c.ws?.terminate());
+  const clock = await calibrate?.();
+  const offset = clock?.offset ?? 0;
+  const full = [...deliveries.values()]
+    .filter((g) => g.length === 50)
+    .flat()
+    .map((ms) => ms + offset);
+  assert.ok(full.length >= windowBalls * 2 * 50);
   const spent = process.cpuUsage(cpu);
   console.log(
     JSON.stringify(
@@ -138,9 +159,18 @@ try {
         missing: 0,
         duplicates: 0,
         outOfOrder: 0,
-        liveMs: stats(senderLatency),
-        replayedAgeMs: stats(replayLatency),
+        clock,
+        rawLiveMs: clock ? stats(senderLatency) : undefined,
+        liveMs: stats(senderLatency.map((ms) => ms + offset)),
+        fullCohortMs: stats(full),
+        atLeastOneSecond: senderLatency.filter((ms) => ms + offset >= 1000)
+          .length,
+        maxUpperBoundMs: clock
+          ? Math.max(...senderLatency) + clock.upper
+          : undefined,
+        replayedAgeMs: stats(replayLatency.map((ms) => ms + offset)),
         matchesMs: stats(apiTime),
+        resourceScope: target ? "test client only" : "server and test client",
         combinedPeakMiB: +(peak / 1048576).toFixed(1),
         combinedCpuPercentOfOneCore: +(
           (spent.user + spent.system) /

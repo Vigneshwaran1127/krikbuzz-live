@@ -1,10 +1,10 @@
 # Krikbuzz Live handoff
 
-Updated 27 December 2026, 02:45 IST. About 18h15 to the 21:00 internal target and 21h14 to submission. Follow [PLAN.md](PLAN.md), [REQUIREMENTS.md](REQUIREMENTS.md) and [AGENTS.md](AGENTS.md).
+Updated 27 December 2026 IST. [Public application](https://krikbuzz-live.129-153-124-89.sslip.io) · [Submission](SUBMISSION.md) · [Coverage](REQUIREMENTS.md) · [Plan](PLAN.md)
 
-## Current task and next action
+## Current status
 
-**Blocked on public hosting.** The owner chose zero spend and will identify an existing always-on host. Render's confirmed My Workspace had no services. Free Render sleeps and cannot preserve the SQLite ledger. No paid deployment or AI billing is authorized. When the host is identified, verify authorization and disk capacity, follow [DEPLOYMENT.md](DEPLOYMENT.md), release to HTTPS with WSS, run smoke and load checks against the public origin, verify all fan flows and update all public links and evidence. Do not submit the form.
+Deployed from GitHub release 54dc3ee to Oracle Always Free. The owner must personally review and submit both stable URLs by 23:59 IST on 27 December. The internal target remains 21:00 IST. Keep the service online through January 31 and follow [the runbook](DEPLOYMENT.md). No billing upgrade, form submission or attestation.
 
 ## Completed
 
@@ -15,8 +15,9 @@ Updated 27 December 2026, 02:45 IST. About 18h15 to the 21:00 internal target an
 - 02:27 — Compiled the full client and verified six requested viewport widths. First source push succeeded.
 - 02:36 — PWA, optional push and speech, delivery recovery and deployment files pushed. Compiled service launched on http://localhost:3000 using ignored .env and data/krikbuzz.sqlite. Check /api/health before starting another server.
 - 02:45 — All 25 Node tests and 11 Playwright tests passed. Two 50-socket runs had zero missing, repeated or out-of-order deliveries and p95 of 9 ms locally. The running scoreboard reached seq 202 with all latest 50 lines marked AI. Auth, API, moderation, grounding, offline, recovery, load and real provider outcomes recorded in [TEST_REPORT.md](TEST_REPORT.md). Project docs, screenshots, [walkthrough](WALKTHROUGH.md) and [submission draft](SUBMISSION.md) prepared.
+- 03:30 — Provisioned the dedicated Phoenix VM. Added privacy, quota and resource monitoring, tighter validation, supervised restart and live backups. Checked history and dependencies.
+- 03:35–03:45 — Verified public API, roles, WSS, settlement, moderation, grounded AI, summaries, six Chrome widths, restart recovery and a private off-host copy. Stopped the redundant local simulator to conserve shared quota. Local rerun passed 28 Node and 11 browser tests. See [the report](TEST_REPORT.md).
 
-## Known limitations
+## Remaining limitations
 
-No outstanding failures in the executed automated checks. Vite warns about Lucide client directives. No public host, production uptime, Docker execution, physical PWA install, actual microphone or device notification test. Admin and VAPID require private host configuration. G1 distributed mode is deferred. The implementation is single-process with simplified cricket rules and deliberately constrained statistical questions. Free AI quota can interrupt moderation. Published source and test evidence require personal candidate review. No attestation has been made.
-03:30 IST - Continuing for interview-only deployment. Oracle Always Free AMD Micro launched in Phoenix with dedicated VCN and 50 GB volume. Full-history scan and npm audit clean. Added privacy, limits, monitoring and live SQLite snapshot. 28 Node and 11 browser tests passed. Deploy application and verify before claiming production readiness.
+External delivery occasionally exceeded one second. A controlled restart briefly interrupted cadence. The free VM could be reclaimed, and the public name depends on DNS and an unchanged IP. Chat is unavailable when moderation cannot run. Real device push and microphone behavior, Docker execution, distributed gateways and uptime through the future judging period are unverified. Follow [the teardown guide](SHUTDOWN.md) after the event.

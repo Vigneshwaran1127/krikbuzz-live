@@ -4,7 +4,9 @@ Follow Chennai Comets and Mumbai Waves through a continuous **simulated** T20. S
 
 [Source](https://github.com/Vigneshwaran1127/krikbuzz-live) · [API](API.md) · [Design](ARCHITECTURE.md) · [Test evidence](TEST_REPORT.md) · [Deployment](DEPLOYMENT.md) · [Walkthrough](WALKTHROUGH.md) · [AI assistance](AI_USAGE_LOG.md)
 
-**Public application URL pending.** The local address is [localhost:3000](http://localhost:3000). The competition requires HTTPS, WSS, durable storage and continuous operation through 31 January 2027. Only local results have been verified. See the [requirements matrix](REQUIREMENTS.md).
+**[Open the public match centre](https://krikbuzz-live.129-153-124-89.sslip.io)** · [Health](https://krikbuzz-live.129-153-124-89.sslip.io/api/health) · [Competition coverage](REQUIREMENTS.md) · [Security and privacy](SECURITY.md) · [Shutdown](SHUTDOWN.md)
+
+The public service uses an Oracle Cloud Always Free VM, Caddy for HTTPS and WSS, and SQLite on a persistent 50 GB boot volume. It is configured to run independently of the developer computer through 31 January 2027. Future uptime depends on the free VM and DNS service.
 
 ![The simulated match centre on a desktop](docs/match.jpg)
 
@@ -30,7 +32,7 @@ npm start
 
 Without an environment file the server binds to 127.0.0.1, stores data under `data/` and generates a temporary signing secret. To preserve sessions and enable AI, copy `.env.example` to `.env` once, configure a random persistent JWT secret and supply a free-tier Gemini key from [AI Studio](https://aistudio.google.com/apikey). Keep credentials local. No database installation or Atlas account is required. The database and indexes are created on first start. Run only one process per file.
 
-`npm run dev` builds the frontend once and watches the server. Rebuild after frontend edits. See [configuration and operational limits](DEPLOYMENT.md) for the optional administrator, push keys, production origin, quota controls and portable Docker setup.
+`npm run dev` builds the frontend once and watches the server. Rebuild after frontend edits. See [configuration and operational limits](DEPLOYMENT.md) for the production origin, optional administrator, backup and quota controls.
 
 ## Design at a glance
 
@@ -53,8 +55,10 @@ npm run secrets
 
 Browser tests use installed Chrome on Windows. On other platforms install Chromium with `npx playwright install chromium`. Playwright starts its own local fixture on port 4318. The load script starts its own disposable service unless supplied a URL. With the application already running, `npm run smoke` checks the public contract. `npm run gemini` explicitly spends up to five free-tier requests against fictional test inputs in a separate in-memory database. Normal automated tests have no provider cost.
 
-## Review before release
+## What we verified
 
-All competition marks require a verified public deployment. Hosting is outstanding. No distributed Redis support, full ICC rulebook, production push delivery, long-duration uptime or 100,000-client capacity is claimed. Next priorities are deployment verification, off-host backups and a shared event transport if measured demand justifies it.
+On 27 December, production checks covered the mandatory routes, role enforcement, fan actions, AI responses, responsive screens and a service restart. With 50 WSS connections and 10 reconnects, all clients recovered the full sequence. The longer external run had a 250 ms estimated p95 and 17 of 820 live receipts at or above one second. [Measurements and limitations](TEST_REPORT.md) distinguish this from same-machine timings.
+
+Free Gemini capacity is shared. Equivalent outcomes reuse validated AI wording and chat pauses if moderation cannot run. The simulator uses simplified rules. Distributed Redis, physical device push and real microphone support have no production verification.
 
 Keep .env, logs and database files private. Bearer tokens in browser storage are accessible to same-origin scripts. Avoid untrusted scripts, use TLS, set the exact public origin and review reverse-proxy settings. The automated checks reduce risk and do not certify security. The candidate must personally review the code and submit the final URLs.
