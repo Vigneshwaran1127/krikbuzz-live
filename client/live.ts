@@ -48,8 +48,11 @@ export function useLive() {
       attempts = 0,
       timer = 0,
       socket: WebSocket | undefined,
-      state: Snapshot | undefined,
-      cursor = 0;
+      state: Snapshot | undefined = saved<Snapshot>("score") ?? undefined,
+      cursor = state?.match.seq ?? 0;
+    // The snapshot is authoritative if storage writes were interrupted between frames.
+    if (saved<number>("cursor") !== cursor) state = undefined;
+    let generation = 0;
     function update(changes: Partial<Snapshot>, persist = false) {
       if (done || !state) return;
       state = { ...state, ...changes };
@@ -100,6 +103,7 @@ export function useLive() {
                   (b) => fresh.balls.find((v) => v.seq === b.seq) ?? b,
                 ),
                 moderation: fresh.moderation,
+                vapid: fresh.vapid,
               },
               true,
             );
@@ -153,11 +157,12 @@ export function useLive() {
     }
     async function connect() {
       if (done || !navigator.onLine) return;
+      const id = ++generation;
       window.clearTimeout(timer);
       try {
-        if (!state || attempts > 5) {
+        if (!state || attempts === 6) {
           const fresh = await api<Snapshot>(base);
-          if (done) return;
+          if (done || id !== generation || !navigator.onLine) return;
           state = fresh;
           cursor = fresh.match.seq;
           update(fresh, true);
@@ -186,12 +191,14 @@ export function useLive() {
       }
     }
     function offline() {
+      generation++;
       setStatus("Offline");
       socket?.close();
     }
     function online() {
       setStatus("Reconnecting");
       socket?.close();
+      socket = undefined;
       void connect();
     }
     window.addEventListener("offline", offline);

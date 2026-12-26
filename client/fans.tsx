@@ -1,3 +1,4 @@
+import { Voice } from "./extras.js";
 import { useState, useEffect, useRef, type FormEvent } from "react";
 import {
   LockKeyhole,
@@ -327,6 +328,7 @@ export function Lounge({ data, user, login, online }: FanProps) {
             ))}
           </div>
         )}
+        {ask && online && !busy && <Voice write={write} />}
         {!online ? (
           <p role="status">Waiting for connection…</p>
         ) : unavailable ? (

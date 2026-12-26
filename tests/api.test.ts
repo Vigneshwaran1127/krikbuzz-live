@@ -22,7 +22,7 @@ const mock: Provider = {
     if (prompt.startsWith("Select")) return { indices: [0, 3, 4] };
     if (prompt.startsWith("Write"))
       return { line: "BAT adds four runs off BOWL." };
-    return { style: "direct" };
+    return { style: "direct", support: -1 };
   },
 };
 function fixture(

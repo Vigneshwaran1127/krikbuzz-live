@@ -12,5 +12,12 @@
     "noUnusedParameters": true,
     "types": ["node", "vite/client"]
   },
-  "include": ["client", "server", "shared", "tests", "playwright.config.ts"]
+  "include": [
+    "client",
+    "server",
+    "shared",
+    "tests",
+    "playwright.config.ts",
+    "vite.config.ts"
+  ]
 }

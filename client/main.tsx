@@ -1,3 +1,4 @@
+import { Alerts } from "./extras.js";
 import { createRoot } from "react-dom/client";
 import {
   useEffect,
@@ -364,6 +365,7 @@ function App() {
               >
                 My predictions
               </button>
+              <Alerts keyString={data?.vapid ?? ""} />
               {user.role === "admin" && <Admin />}
               <button className="wide" onClick={() => account(null)}>
                 <LogOut />
@@ -385,4 +387,8 @@ function App() {
     </>
   );
 }
+if ("serviceWorker" in navigator)
+  navigator.serviceWorker
+    .register("/sw.js")
+    .catch(() => console.warn("Offline storage unavailable"));
 createRoot(document.getElementById("root")!).render(<App />);

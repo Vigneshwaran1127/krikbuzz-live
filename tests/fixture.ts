@@ -15,7 +15,7 @@ const service = createApp(
       if (prompt.startsWith("Select")) return { indices: [0, 1, 2] };
       if (prompt.startsWith("Write"))
         return { line: "BAT scores four runs off BOWL." };
-      return { style: "direct" };
+      return { style: "direct", support: -1 };
     },
   },
 );

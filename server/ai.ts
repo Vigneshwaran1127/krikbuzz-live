@@ -48,7 +48,10 @@ const moderation = z.strictObject({
   reason: z.string().max(160),
 });
 const line = z.strictObject({ line: z.string().max(100) });
-const framing = z.strictObject({ style: z.enum(["direct", "context"]) });
+const framing = z.strictObject({
+  style: z.enum(["direct", "context"]),
+  support: z.number().int().min(-1).max(4),
+});
 const selection = z.strictObject({
   indices: z.array(z.number().int().min(0).max(4)).length(3),
 });
@@ -163,13 +166,20 @@ export class Intelligence {
     const data = facts(question, m, last);
     if (!data) return { answer: refusal, seq: m.seq, ai: false };
     const style = await this.request(
-      "For this supported cricket question choose the most useful answer presentation. Choose direct for a concise answer or context to prefix with innings and overs. " +
+      "Compose a concise answer with the supplied verified facts only. The answer fact is mandatory. Choose direct or context to prefix innings and overs. Set support to -1 for a simple answer. Only when useful, choose one non-redundant supporting fact about the current innings by zero-based index (0 through 4). " +
         JSON.stringify({ question, ...data }),
       framing,
     ).catch(() => null);
+    const detail = style ? data.supporting[style.support] : undefined;
+    const supplement =
+      detail && !data.answer.includes(detail)
+        ? " This innings — " + detail
+        : "";
     return {
       answer:
-        (style?.style === "context" ? data.context + " · " : "") + data.answer,
+        (style?.style === "context" ? data.context + " · " : "") +
+        data.answer +
+        supplement,
       seq: m.seq,
       ai: !!style,
     };

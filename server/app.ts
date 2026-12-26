@@ -1,3 +1,4 @@
+import { notifier, endpoint, subscription } from "./push.js";
 import express, {
   type RequestHandler,
   type ErrorRequestHandler,
@@ -68,8 +69,10 @@ export function createApp(c: Config, provider?: Provider) {
       "SELECT " + fields + " FROM users WHERE email=?",
       c.ADMIN_EMAIL,
     )[0];
-    if (existing && existing.role !== "admin")
+    if (existing && existing.role !== "admin") {
+      db.db.close();
       throw Error("Admin email belongs to an existing fan");
+    }
     db.run(
       "INSERT INTO users(name,email,hash,role) VALUES('Match admin',?,?,'admin') ON CONFLICT(email) DO UPDATE SET hash=excluded.hash",
       c.ADMIN_EMAIL,
@@ -80,6 +83,7 @@ export function createApp(c: Config, provider?: Provider) {
     server = createServer(app),
     hub = streams(server, db, c.PUBLIC_ORIGIN),
     limits = new Limiter();
+  const push = notifier(db, c);
   const ai = new Intelligence(db, c, hub.publish, provider);
   let timer: NodeJS.Timeout | undefined;
   function tick(outcome: Outcome = draw()) {
@@ -96,6 +100,9 @@ export function createApp(c: Config, provider?: Provider) {
       hub.publish({ type: "leaderboard", leaderboard: db.leaderboard() });
     }
     ai.pump();
+    void push
+      .notify(delivery)
+      .catch(() => console.warn("Notification storage unavailable"));
     return delivery;
   }
   const maintenance = setInterval(() => limits.clearOld(), 60000);
@@ -151,7 +158,12 @@ export function createApp(c: Config, provider?: Provider) {
     helmet({
       contentSecurityPolicy: {
         directives: {
-          "connect-src": ["'self'", "ws:", "wss:"],
+          "connect-src": [
+            "'self'",
+            ...(c.PUBLIC_ORIGIN
+              ? [c.PUBLIC_ORIGIN.replace(/^http/, "ws")]
+              : ["ws:", "wss:"]),
+          ],
           "upgrade-insecure-requests": c.NODE_ENV === "production" ? [] : null,
         },
       },
@@ -225,6 +237,26 @@ export function createApp(c: Config, provider?: Provider) {
   }
   app.get("/api/me", guard, (_req, res) => res.json({ user: res.locals.user }));
   const base = "/api/matches/demo";
+  app.post(base + "/push", guard, (req, res) => {
+    if (!c.VAPID_PUBLIC_KEY) throw new Problem(503, "Push is not configured.");
+    limit("push" + res.locals.user.id, 5, 60000);
+    const sub = subscription.parse(req.body);
+    db.run(
+      "INSERT INTO subscriptions VALUES(?,?,?) ON CONFLICT(endpoint) DO UPDATE SET userId=excluded.userId,body=excluded.body",
+      sub.endpoint,
+      res.locals.user.id,
+      JSON.stringify(sub),
+    );
+    res.json({ subscribed: true });
+  });
+  app.delete(base + "/push", guard, (req, res) => {
+    db.run(
+      "DELETE FROM subscriptions WHERE endpoint=? AND userId=?",
+      endpoint.parse(req.body?.endpoint),
+      res.locals.user.id,
+    );
+    res.json({ subscribed: false });
+  });
   app.get("/api/matches", (_req, res) =>
     res.json([
       {
@@ -245,11 +277,12 @@ export function createApp(c: Config, provider?: Provider) {
       leaderboard: db.leaderboard(),
       summaries: db.summaries(),
       moderation: ai.enabled,
-      vapid: "",
+      vapid: c.VAPID_PUBLIC_KEY,
     };
     res.json(snapshot);
   });
   app.get(base + "/balls", async (req, res) => {
+    limit("replay" + req.ip, 30, 60000);
     const since = cursor(req.query.since ?? "0");
     if (since === null) throw new Problem(400, "Invalid sequence.");
     const end = db.match().seq;
@@ -391,6 +424,7 @@ export function createApp(c: Config, provider?: Provider) {
       clearInterval(maintenance);
       clearInterval(work);
       ai.closed = true;
+      push.close();
       hub.close();
       if (server.listening)
         await new Promise<void>((resolve) => server.close(() => resolve()));

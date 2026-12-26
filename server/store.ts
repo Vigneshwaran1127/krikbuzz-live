@@ -46,6 +46,8 @@ export class Store {
  CREATE TABLE IF NOT EXISTS chat(id INTEGER PRIMARY KEY,matchId TEXT DEFAULT 'demo',userId INTEGER REFERENCES users(id),text TEXT,timestamp INTEGER,moderation TEXT DEFAULT 'approved');
  CREATE INDEX IF NOT EXISTS history ON chat(matchId,id);
  CREATE TABLE IF NOT EXISTS summaries(cycleId INTEGER,innings INTEGER,stats TEXT,body TEXT,created INTEGER DEFAULT(unixepoch()),PRIMARY KEY(cycleId,innings));
+ CREATE INDEX IF NOT EXISTS summaryJobs ON summaries(cycleId,innings) WHERE body IS NULL;
+ CREATE INDEX IF NOT EXISTS ends ON balls(matchId,cycleId,seq) WHERE json_extract(body,'$.overEnd')=1;
  CREATE TABLE IF NOT EXISTS phrases(outcome TEXT PRIMARY KEY,phrase TEXT);
  CREATE TABLE IF NOT EXISTS calls(time INTEGER);
  CREATE TABLE IF NOT EXISTS subscriptions(endpoint TEXT PRIMARY KEY,userId INTEGER REFERENCES users(id),body TEXT);

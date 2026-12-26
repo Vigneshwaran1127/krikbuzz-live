@@ -273,7 +273,7 @@ export function Feed({
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
   const all = archive
-    ? [...older, ...balls].reverse()
+    ? [...(older.length ? older : balls)].reverse()
     : balls.slice(-7).reverse();
   const before = all.at(-1)?.seq;
   async function more() {
@@ -299,6 +299,11 @@ export function Feed({
           <Zap size={14} /> Commentary
         </span>
       </h2>
+      {archive && older.length > 0 && (
+        <button className="wide" onClick={() => setOlder([])}>
+          Back to live deliveries
+        </button>
+      )}
       {!all.length && <p className="pad">Waiting for the opening ball…</p>}
       {all.map((b) => (
         <article className="delivery" key={b.seq}>

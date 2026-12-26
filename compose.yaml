@@ -1,0 +1,16 @@
+services:
+  krikbuzz:
+    build: .
+    restart: unless-stopped
+    env_file: .env.production
+    environment:
+      DB_FILE: /data/krikbuzz.sqlite
+      NODE_ENV: production
+      PORT: 3000
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - ledger:/data
+    stop_grace_period: 40s
+volumes:
+  ledger:

@@ -991,3 +991,13 @@ pre {
     transition: none !important;
   }
 }
+.alerts {
+  margin-top: 18px;
+}
+.meta .stale ~ .last {
+  display: inline-flex;
+  margin-left: 0;
+}
+.tabs button {
+  white-space: nowrap;
+}

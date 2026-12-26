@@ -132,7 +132,7 @@ export function facts(question: string, m: Match, last?: Ball) {
         " no-balls.",
     ],
     [
-      /^what happened in the last over$/,
+      /^what happened (in|during) (the )?(last|previous) over$/,
       () =>
         last
           ? "Innings " +
@@ -177,7 +177,7 @@ export function facts(question: string, m: Match, last?: Ball) {
     ],
     [/^summari[sz]e (the )?(current )?innings$/, () => highlights(c).join(" ")],
     [
-      /^compare (the )?both teams( using available statistics)?$/,
+      /^compare (the |both )?teams( using available statistics)?$/,
       () =>
         m.cards.map(score).join(" ") +
         (target
@@ -189,6 +189,7 @@ export function facts(question: string, m: Match, last?: Ball) {
   if (!rule) return null;
   return {
     answer: rule[1](),
+    supporting: highlights(c),
     context: "Innings " + m.cards.length + " · " + overs(c.legal) + " overs",
   };
 }
