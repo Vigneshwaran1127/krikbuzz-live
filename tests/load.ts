@@ -21,6 +21,7 @@ const resources = setInterval(() => {
   peak = Math.max(peak, process.memoryUsage().rss);
 }, 250);
 const windowBalls = process.argv.includes("--extended") ? 7 : 3;
+const frameBytes = new Map<string, number>();
 const deliveries = new Map<number, number[]>();
 const clients = Array.from({ length: 50 }, (_, i) => ({
   i,
@@ -87,6 +88,10 @@ try {
     ws.on("error", (e) => errors.push(e.message));
     ws.on("message", (raw) => {
       const event = JSON.parse(raw.toString());
+      frameBytes.set(
+        event.type,
+        (frameBytes.get(event.type) ?? 0) + Buffer.byteLength(raw.toString()),
+      );
       if (event.synced) c.synced = true;
       if (event.type !== "ball") return;
       if (event.seq !== c.last + 1)
@@ -163,6 +168,19 @@ try {
         rawLiveMs: clock ? stats(senderLatency) : undefined,
         liveMs: stats(senderLatency.map((ms) => ms + offset)),
         fullCohortMs: stats(full),
+        frameBytes: Object.fromEntries(frameBytes),
+        perBall: process.argv.includes("--detail")
+          ? [...deliveries].map(([seq, g]) =>
+              [
+                seq,
+                g.length,
+                ...[Math.min(...g), Math.max(...g)].map(
+                  (value) => value + offset,
+                ),
+                g.filter((value) => value + offset >= 1000).length,
+              ].join("/"),
+            )
+          : undefined,
         atLeastOneSecond: senderLatency.filter((ms) => ms + offset >= 1000)
           .length,
         maxUpperBoundMs: clock

@@ -14,10 +14,20 @@ export function cursor(value: unknown) {
 }
 type Peer = {
   socket: WebSocket;
+  address: Address;
+  pace: (delay: number) => void;
   alive: boolean;
   last: number;
   buffer: Ball[] | null;
 };
+type Address = { active: number; attempts: number[] };
+// Keep the small live frame and the following state update together on shared
+// links. Spread large same-address bursts across at most 160 ms. A single
+// viewer and the first three sockets never wait for a timer.
+export function waveDelay(position: number, active: number) {
+  const width = Math.max(3, Math.ceil(active / 21));
+  return Math.floor(position / width) * 8;
+}
 export const congested = (size: number) => size > 1024 * 1024;
 export function streams(
   server: Server,
@@ -25,29 +35,29 @@ export function streams(
   origin?: string,
   proxyHops = 0,
 ) {
-  const addresses = new Map<string, { active: number; attempts: number[] }>();
+  const addresses = new Map<string, Address>();
   const wss = new WebSocketServer({
     noServer: true,
     maxPayload: 1024,
     perMessageDeflate: false,
   });
   const rooms = new Map<string, Set<Peer>>([["demo", new Set()]]);
-  function send(p: Peer, data: unknown) {
+  function send(p: Peer, frame: string) {
     if (p.socket.readyState !== WebSocket.OPEN) return false;
     if (congested(p.socket.bufferedAmount)) {
       p.socket.terminate();
       return false;
     }
-    p.socket.send(JSON.stringify(data));
+    p.socket.send(frame);
     return true;
   }
-  function apply(p: Peer, b: Ball) {
+  function apply(p: Peer, b: Ball, frame?: string) {
     if (b.seq <= p.last) return true;
     if (b.seq !== p.last + 1) {
       p.socket.close(1011, "Gap");
       return false;
     }
-    if (!send(p, b)) return false;
+    if (!send(p, frame ?? JSON.stringify(b))) return false;
     p.last = b.seq;
     return true;
   }
@@ -55,16 +65,28 @@ export function streams(
     event: { type: string; [key: string]: unknown },
     matchId = "demo",
   ) {
-    for (const peer of rooms.get(matchId) ?? []) {
-      if (event.type !== "ball") {
-        send(peer, event);
-        continue;
-      }
-      const b = event as Ball;
+    const room = rooms.get(matchId);
+    if (!room?.size) return;
+    const frame = JSON.stringify(event);
+    if (event.type !== "ball") {
+      for (const peer of room) send(peer, frame);
+      return;
+    }
+    const b = event as Ball;
+    const positions = new Map<Address, number>();
+    for (const peer of room) {
       if (peer.buffer) {
         if (peer.buffer.length >= 512) peer.socket.terminate();
         else peer.buffer.push(b);
-      } else apply(peer, b);
+      } else {
+        const group = peer.address;
+        if (group.active > 3 && b.seq === peer.last + 1) {
+          const index = positions.get(group) ?? 0;
+          positions.set(group, index + 1);
+          peer.pace(waveDelay(index, group.active));
+        }
+        apply(peer, b, frame);
+      }
     }
   }
   server.on("upgrade", (req, socket, head) => {
@@ -117,10 +139,29 @@ export function streams(
     }
     wss.handleUpgrade(req, socket, head, (ws) => {
       group.active++;
-      const p: Peer = { socket: ws, last: since, alive: true, buffer: [] };
+      let flush: NodeJS.Timeout | undefined;
+      function pace(delay: number) {
+        if (!delay || flush || socket.destroyed) return;
+        // Keep ws frame ordering and bufferedAmount accounting in the
+        // underlying writable. Never extend a pending flush on another tick.
+        socket.cork();
+        flush = setTimeout(() => {
+          flush = undefined;
+          socket.uncork();
+        }, delay);
+      }
+      const p: Peer = {
+        socket: ws,
+        address: group,
+        pace,
+        last: since,
+        alive: true,
+        buffer: [],
+      };
       room.add(p);
       ws.on("error", () => ws.terminate())
         .on("close", () => {
+          clearTimeout(flush);
           group.active--;
           room.delete(p);
         })
@@ -148,7 +189,14 @@ export function streams(
           }
           for (const b of p.buffer ?? []) if (!apply(p, b)) return;
           p.buffer = null;
-          send(p, { type: "match_state", match: store.match(), synced: true });
+          send(
+            p,
+            JSON.stringify({
+              type: "match_state",
+              match: store.match(),
+              synced: true,
+            }),
+          );
         } catch {
           ws.close(1011, "Replay unavailable");
         }
