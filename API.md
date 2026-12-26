@@ -147,7 +147,7 @@ These are POSIX shell examples. Set the token variables privately. Choose a futu
 
 ## WebSocket
 
-Connect to `ws://localhost:3000/ws?matchId=demo&since=100` or use `wss` on HTTPS. Replace 100 with the last applied seq. Omit since for live only. Invalid or future cursors, unknown rooms, disallowed origins and full rooms reject the handshake with 400. The stream is read-only. Send writes through HTTP. Client application data closes the socket with 1008. A replay gap can close with 1011. Reconnect with backoff after disconnection.
+Connect to `ws://localhost:3000/ws?matchId=demo&since=100` or use `wss` on HTTPS. Replace 100 with the last applied seq. Omit since for live only. Invalid or future cursors, unknown rooms, disallowed origins and full rooms reject the handshake with 400. The stream is read-only. WebSocket compression is optional for large public match state frames. Live balls are sent uncompressed. The JSON contract is identical with or without the extension. Send writes through HTTP. Client application data closes the socket with 1008. A replay gap can close with 1011. Reconnect with backoff after disconnection.
 
 | Type            | Other fields                      | Meaning                                                                  |
 | --------------- | --------------------------------- | ------------------------------------------------------------------------ |

@@ -2,7 +2,7 @@
 
 ## Live competition release
 
-[Public HTTPS match](https://krikbuzz-live.129-153-124-89.sslip.io) · [Health](https://krikbuzz-live.129-153-124-89.sslip.io/api/health) · [Public GitHub source](https://github.com/Vigneshwaran1127/krikbuzz-live) · [Release 54dc3ee](https://github.com/Vigneshwaran1127/krikbuzz-live/tree/54dc3eee6a0eb98fbd73d558357c3f3712215432)
+[Public HTTPS match](https://krikbuzz-live.129-153-124-89.sslip.io) · [Health](https://krikbuzz-live.129-153-124-89.sslip.io/api/health) · [Public GitHub source](https://github.com/Vigneshwaran1127/krikbuzz-live) · [Release a5ae796](https://github.com/Vigneshwaran1127/krikbuzz-live/tree/a5ae796b83613cb35845ad18f556cd94cc544842)
 
 GitHub reported creation on 26 Dec 2026 at 20:53:52 UTC, equivalent to 27 Dec at 02:23:52 IST. The VM cloned the public repository and built that release from the lockfile. Later documentation and verification scripts do not change the live application. Keep this hostname and repository stable through **31 January 2027**. Never submit a localhost address.
 

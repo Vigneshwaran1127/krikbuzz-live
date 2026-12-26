@@ -4,7 +4,7 @@ Updated 27 December 2026 IST. [Public application](https://krikbuzz-live.129-153
 
 ## Current status
 
-Deployed from GitHub release 54dc3ee to Oracle Always Free. The owner must personally review and submit both stable URLs by 23:59 IST on 27 December. The internal target remains 21:00 IST. Keep the service online through January 31 and follow [the runbook](DEPLOYMENT.md). No billing upgrade, form submission or attestation.
+Deployed from GitHub release a5ae796 to Oracle Always Free. The owner must personally review and submit both stable URLs by 23:59 IST on 27 December. The internal target remains 21:00 IST. Keep the service online through January 31 and follow [the runbook](DEPLOYMENT.md). No billing upgrade, form submission or attestation.
 
 ## Completed
 
@@ -18,6 +18,10 @@ Deployed from GitHub release 54dc3ee to Oracle Always Free. The owner must perso
 - 03:30 — Provisioned the dedicated Phoenix VM. Added privacy, quota and resource monitoring, tighter validation, supervised restart and live backups. Checked history and dependencies.
 - 03:35–03:45 — Verified public API, roles, WSS, settlement, moderation, grounded AI, summaries, six Chrome widths, restart recovery and a private off-host copy. Stopped the redundant local simulator to conserve shared quota. Local rerun passed 28 Node and 11 browser tests. See [the report](TEST_REPORT.md).
 
+- 03:52–04:03 — Reproduced the latency spike, tested shared-address pacing and isolated the live ball from compressed scoreboard frames. Verified a fresh backup at seq 729, switched the existing VM to the new GitHub build and checked health. Local tests passed with and without WebSocket compression.
+
+- 04:08 — Three extended 50-client public tests on a5ae796 passed. The maximum was 572 ms across 2,463 live receipts and all 90 missed frames replayed. See [the report](TEST_REPORT.md) for the baseline, intermediate results, measurement uncertainty and local regression checks.
+
 ## Remaining limitations
 
-External delivery occasionally exceeded one second. A controlled restart briefly interrupted cadence. The free VM could be reclaimed, and the public name depends on DNS and an unchanged IP. Chat is unavailable when moderation cannot run. Real device push and microphone behavior, Docker execution, distributed gateways and uptime through the future judging period are unverified. Follow [the teardown guide](SHUTDOWN.md) after the event.
+The earlier releases occasionally exceeded one second. The latest tests cover one external network. A controlled restart briefly interrupted cadence. The free VM could be reclaimed, and the public name depends on DNS and an unchanged IP. Chat is unavailable when moderation cannot run. Real device push and microphone behavior, Docker execution, distributed gateways and uptime through the future judging period are unverified. Follow [the teardown guide](SHUTDOWN.md) after the event.

@@ -1,0 +1,538 @@
+{
+  "date": "2026-12-27 IST",
+  "command": "npm run load -- https://krikbuzz-live.129-153-124-89.sslip.io --clock --extended --detail",
+  "fields": "perBall values are sequence/live recipient count/min ms/max ms/count >=1000 ms. frameBytes measures decoded JSON bytes. Raw client delays include clock offset. CPU and RSS cover the test machine.",
+  "runs": [
+    {
+      "release": "54dc3ee",
+      "url": "https://krikbuzz-live.129-153-124-89.sslip.io",
+      "clients": 50,
+      "reconnected": 10,
+      "initial": 493,
+      "finish": 512,
+      "missing": 0,
+      "duplicates": 0,
+      "outOfOrder": 0,
+      "clock": {
+        "samples": 12,
+        "lower": 18390,
+        "upper": 18638,
+        "offset": 18514
+      },
+      "rawLiveMs": {
+        "n": 870,
+        "min": -18390,
+        "median": -18377,
+        "p95": -18313,
+        "p99": -17617,
+        "max": -17415
+      },
+      "liveMs": {
+        "n": 870,
+        "min": 124,
+        "median": 137,
+        "p95": 201,
+        "p99": 897,
+        "max": 1099
+      },
+      "fullCohortMs": {
+        "n": 750,
+        "min": 124,
+        "median": 139,
+        "p95": 201,
+        "p99": 901,
+        "max": 1099
+      },
+      "frameBytes": {
+        "ball": 512560,
+        "match_state": 1291100,
+        "commentary": 97030,
+        "prediction": 5400,
+        "leaderboard": 10400
+      },
+      "perBall": [
+        "495/50/126/140/0",
+        "496/50/126/140/0",
+        "497/50/125/142/0",
+        "498/50/159/1099/2",
+        "499/50/155/1022/2",
+        "500/50/126/147/0",
+        "501/50/139/149/0",
+        "502/40/133/138/0",
+        "503/40/126/140/0",
+        "504/40/165/176/0",
+        "505/50/125/1036/1",
+        "506/50/127/206/0",
+        "507/50/139/471/0",
+        "508/50/172/901/0",
+        "509/50/124/136/0",
+        "510/50/126/139/0",
+        "511/50/159/897/0",
+        "512/50/126/140/0"
+      ],
+      "atLeastOneSecond": 5,
+      "maxUpperBoundMs": 1223,
+      "replayedAgeMs": {
+        "n": 30,
+        "min": 1083,
+        "median": 3585,
+        "p95": 6092,
+        "p99": 7610,
+        "max": 7610
+      },
+      "matchesMs": {
+        "n": 15,
+        "min": 248.25,
+        "median": 254.77,
+        "p95": 836.6,
+        "p99": 836.6,
+        "max": 836.6
+      },
+      "resourceScope": "test client only",
+      "combinedPeakMiB": 112.9,
+      "combinedCpuPercentOfOneCore": 1.2
+    },
+    {
+      "release": "09a4b6a",
+      "url": "https://krikbuzz-live.129-153-124-89.sslip.io",
+      "clients": 50,
+      "reconnected": 10,
+      "initial": 598,
+      "finish": 616,
+      "missing": 0,
+      "duplicates": 0,
+      "outOfOrder": 0,
+      "clock": {
+        "samples": 12,
+        "lower": 18385,
+        "upper": 18638,
+        "offset": 18512
+      },
+      "rawLiveMs": {
+        "n": 870,
+        "min": -18388,
+        "median": -18305,
+        "p95": -18224,
+        "p99": -18193,
+        "max": -17911
+      },
+      "liveMs": {
+        "n": 870,
+        "min": 124,
+        "median": 207,
+        "p95": 288,
+        "p99": 319,
+        "max": 601
+      },
+      "fullCohortMs": {
+        "n": 750,
+        "min": 124,
+        "median": 214,
+        "p95": 288,
+        "p99": 319,
+        "max": 601
+      },
+      "frameBytes": {
+        "match_state": 2601350,
+        "ball": 491250,
+        "commentary": 97120,
+        "prediction": 7560,
+        "leaderboard": 14560
+      },
+      "perBall": [
+        "599/50/129/320/0",
+        "600/50/127/259/0",
+        "601/50/131/263/0",
+        "602/50/125/301/0",
+        "603/50/155/296/0",
+        "604/50/126/259/0",
+        "605/50/145/601/0",
+        "606/50/165/256/0",
+        "607/40/126/230/0",
+        "608/40/166/242/0",
+        "609/40/167/253/0",
+        "610/50/126/259/0",
+        "611/50/156/325/0",
+        "612/50/190/288/0",
+        "613/50/126/261/0",
+        "614/50/184/269/0",
+        "615/50/125/259/0",
+        "616/50/124/258/0"
+      ],
+      "atLeastOneSecond": 0,
+      "maxUpperBoundMs": 727,
+      "replayedAgeMs": {
+        "n": 30,
+        "min": 1003,
+        "median": 3517,
+        "p95": 6031,
+        "p99": 6034,
+        "max": 6034
+      },
+      "matchesMs": {
+        "n": 15,
+        "min": 248.38,
+        "median": 249.94,
+        "p95": 765.21,
+        "p99": 765.21,
+        "max": 765.21
+      },
+      "resourceScope": "test client only",
+      "combinedPeakMiB": 106,
+      "combinedCpuPercentOfOneCore": 1.5
+    },
+    {
+      "release": "09a4b6a",
+      "url": "https://krikbuzz-live.129-153-124-89.sslip.io",
+      "clients": 50,
+      "reconnected": 10,
+      "initial": 621,
+      "finish": 639,
+      "missing": 0,
+      "duplicates": 0,
+      "outOfOrder": 0,
+      "clock": {
+        "samples": 12,
+        "lower": 18397,
+        "upper": 18645,
+        "offset": 18521
+      },
+      "rawLiveMs": {
+        "n": 820,
+        "min": -18396,
+        "median": -18303,
+        "p95": -17806,
+        "p99": -15823,
+        "max": -15488
+      },
+      "liveMs": {
+        "n": 820,
+        "min": 125,
+        "median": 218,
+        "p95": 715,
+        "p99": 2698,
+        "max": 3033
+      },
+      "fullCohortMs": {
+        "n": 700,
+        "min": 125,
+        "median": 223,
+        "p95": 786,
+        "p99": 2698,
+        "max": 3033
+      },
+      "frameBytes": {
+        "ball": 490880,
+        "match_state": 2469200,
+        "commentary": 89960,
+        "prediction": 5400,
+        "leaderboard": 10400
+      },
+      "perBall": [
+        "623/50/126/266/0",
+        "624/50/126/258/0",
+        "625/50/178/1662/2",
+        "626/50/131/1328/1",
+        "627/50/126/259/0",
+        "628/50/150/317/0",
+        "629/50/185/279/0",
+        "630/40/127/234/0",
+        "631/40/132/802/0",
+        "632/40/126/236/0",
+        "633/50/125/259/0",
+        "634/50/147/314/0",
+        "635/50/125/260/0",
+        "636/50/129/3033/32",
+        "637/50/126/786/0",
+        "638/50/126/469/0",
+        "639/50/176/270/0"
+      ],
+      "atLeastOneSecond": 35,
+      "maxUpperBoundMs": 3157,
+      "replayedAgeMs": {
+        "n": 30,
+        "min": 925,
+        "median": 3435,
+        "p95": 5945,
+        "p99": 5949,
+        "max": 5949
+      },
+      "matchesMs": {
+        "n": 15,
+        "min": 246.15,
+        "median": 247.48,
+        "p95": 876.75,
+        "p99": 876.75,
+        "max": 876.75
+      },
+      "resourceScope": "test client only",
+      "combinedPeakMiB": 106.2,
+      "combinedCpuPercentOfOneCore": 1.2
+    },
+    {
+      "release": "a5ae796",
+      "url": "https://krikbuzz-live.129-153-124-89.sslip.io",
+      "clients": 50,
+      "reconnected": 10,
+      "initial": 740,
+      "finish": 758,
+      "missing": 0,
+      "duplicates": 0,
+      "outOfOrder": 0,
+      "clock": {
+        "samples": 12,
+        "lower": 18396,
+        "upper": 18641,
+        "offset": 18519
+      },
+      "rawLiveMs": {
+        "n": 823,
+        "min": -18392,
+        "median": -18357,
+        "p95": -18308,
+        "p99": -18272,
+        "max": -18254
+      },
+      "liveMs": {
+        "n": 823,
+        "min": 127,
+        "median": 162,
+        "p95": 211,
+        "p99": 247,
+        "max": 265
+      },
+      "fullCohortMs": {
+        "n": 700,
+        "min": 127,
+        "median": 162,
+        "p95": 211,
+        "p99": 247,
+        "max": 265
+      },
+      "frameBytes": {
+        "ball": 487538,
+        "match_state": 1234146,
+        "commentary": 91082,
+        "prediction": 7865,
+        "leaderboard": 14872
+      },
+      "perBall": [
+        "741/3/145/146/0",
+        "742/50/186/189/0",
+        "743/50/132/189/0",
+        "744/50/172/187/0",
+        "745/50/130/210/0",
+        "746/50/130/185/0",
+        "747/50/147/232/0",
+        "748/50/128/187/0",
+        "749/40/129/170/0",
+        "750/40/176/177/0",
+        "751/40/130/172/0",
+        "752/50/133/223/0",
+        "753/50/182/185/0",
+        "754/50/127/188/0",
+        "755/50/153/265/0",
+        "756/50/159/248/0",
+        "757/50/130/187/0",
+        "758/50/144/219/0"
+      ],
+      "atLeastOneSecond": 0,
+      "maxUpperBoundMs": 387,
+      "replayedAgeMs": {
+        "n": 30,
+        "min": 898,
+        "median": 3412,
+        "p95": 5927,
+        "p99": 5936,
+        "max": 5936
+      },
+      "matchesMs": {
+        "n": 15,
+        "min": 248.65,
+        "median": 253.4,
+        "p95": 1325.63,
+        "p99": 1325.63,
+        "max": 1325.63
+      },
+      "resourceScope": "test client only",
+      "combinedPeakMiB": 98.5,
+      "combinedCpuPercentOfOneCore": 1.8
+    },
+    {
+      "release": "a5ae796",
+      "url": "https://krikbuzz-live.129-153-124-89.sslip.io",
+      "clients": 50,
+      "reconnected": 10,
+      "initial": 763,
+      "finish": 780,
+      "missing": 0,
+      "duplicates": 0,
+      "outOfOrder": 0,
+      "clock": {
+        "samples": 12,
+        "lower": 18394,
+        "upper": 18641,
+        "offset": 18518
+      },
+      "rawLiveMs": {
+        "n": 820,
+        "min": -18390,
+        "median": -18356,
+        "p95": -18298,
+        "p99": -18277,
+        "max": -17946
+      },
+      "liveMs": {
+        "n": 820,
+        "min": 128,
+        "median": 162,
+        "p95": 220,
+        "p99": 241,
+        "max": 572
+      },
+      "fullCohortMs": {
+        "n": 700,
+        "min": 128,
+        "median": 162,
+        "p95": 221,
+        "p99": 234,
+        "max": 498
+      },
+      "frameBytes": {
+        "match_state": 1294640,
+        "ball": 461850,
+        "commentary": 91150,
+        "prediction": 7700,
+        "leaderboard": 14560
+      },
+      "perBall": [
+        "764/50/129/185/0",
+        "765/50/131/186/0",
+        "766/50/130/187/0",
+        "767/50/160/247/0",
+        "768/50/130/186/0",
+        "769/50/215/221/0",
+        "770/50/142/209/0",
+        "771/40/132/177/0",
+        "772/40/198/206/0",
+        "773/40/150/572/0",
+        "774/50/128/179/0",
+        "775/50/136/234/0",
+        "776/50/164/182/0",
+        "777/50/131/183/0",
+        "778/50/133/498/0",
+        "779/50/128/206/0",
+        "780/50/128/184/0"
+      ],
+      "atLeastOneSecond": 0,
+      "maxUpperBoundMs": 695,
+      "replayedAgeMs": {
+        "n": 30,
+        "min": 995,
+        "median": 3581,
+        "p95": 6082,
+        "p99": 6082,
+        "max": 6082
+      },
+      "matchesMs": {
+        "n": 15,
+        "min": 248.04,
+        "median": 249.1,
+        "p95": 906.6,
+        "p99": 906.6,
+        "max": 906.6
+      },
+      "resourceScope": "test client only",
+      "combinedPeakMiB": 99.2,
+      "combinedCpuPercentOfOneCore": 1.4
+    },
+    {
+      "release": "a5ae796",
+      "url": "https://krikbuzz-live.129-153-124-89.sslip.io",
+      "clients": 50,
+      "reconnected": 10,
+      "initial": 814,
+      "finish": 832,
+      "missing": 0,
+      "duplicates": 0,
+      "outOfOrder": 0,
+      "clock": {
+        "samples": 12,
+        "lower": 18397,
+        "upper": 18644,
+        "offset": 18521
+      },
+      "rawLiveMs": {
+        "n": 820,
+        "min": -18393,
+        "median": -18356,
+        "p95": -18252,
+        "p99": -18251,
+        "max": -18028
+      },
+      "liveMs": {
+        "n": 820,
+        "min": 128,
+        "median": 165,
+        "p95": 269,
+        "p99": 270,
+        "max": 493
+      },
+      "fullCohortMs": {
+        "n": 700,
+        "min": 128,
+        "median": 165,
+        "p95": 269,
+        "p99": 270,
+        "max": 493
+      },
+      "frameBytes": {
+        "ball": 495311,
+        "match_state": 2520370,
+        "commentary": 96731,
+        "prediction": 8100,
+        "leaderboard": 15600
+      },
+      "perBall": [
+        "816/50/165/186/0",
+        "817/50/130/186/0",
+        "818/50/129/207/0",
+        "819/50/128/185/0",
+        "820/50/130/493/0",
+        "821/50/140/210/0",
+        "822/50/129/186/0",
+        "823/40/128/224/0",
+        "824/40/133/217/0",
+        "825/40/129/173/0",
+        "826/50/162/235/0",
+        "827/50/132/217/0",
+        "828/50/129/187/0",
+        "829/50/150/236/0",
+        "830/50/269/271/0",
+        "831/50/128/187/0",
+        "832/50/128/196/0"
+      ],
+      "atLeastOneSecond": 0,
+      "maxUpperBoundMs": 616,
+      "replayedAgeMs": {
+        "n": 30,
+        "min": 909,
+        "median": 3419,
+        "p95": 5940,
+        "p99": 5948,
+        "max": 5948
+      },
+      "matchesMs": {
+        "n": 15,
+        "min": 246.84,
+        "median": 271.04,
+        "p95": 920,
+        "p99": 920,
+        "max": 920
+      },
+      "resourceScope": "test client only",
+      "combinedPeakMiB": 106.6,
+      "combinedCpuPercentOfOneCore": 1.7
+    }
+  ]
+}

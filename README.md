@@ -57,7 +57,7 @@ Browser tests use installed Chrome on Windows. On other platforms install Chromi
 
 ## What we verified
 
-On 27 December, production checks covered the mandatory routes, role enforcement, fan actions, AI responses, responsive screens and a service restart. With 50 WSS connections and 10 reconnects, all clients recovered the full sequence. The longer external run had a 250 ms estimated p95 and 17 of 820 live receipts at or above one second. [Measurements and limitations](TEST_REPORT.md) distinguish this from same-machine timings.
+On 27 December, production checks covered the mandatory routes, role enforcement, fan actions, AI responses, responsive screens and a service restart. With 50 WSS connections and 10 reconnects, all clients recovered the full sequence. After the WebSocket update, all 2,463 live receipts across three external runs were under one second. The slowest estimate was 572 ms. [Measurements and limitations](TEST_REPORT.md) distinguish this from same-machine timings.
 
 Free Gemini capacity is shared. Equivalent outcomes reuse validated AI wording and chat pauses if moderation cannot run. The simulator uses simplified rules. Distributed Redis, physical device push and real microphone support have no production verification.
 

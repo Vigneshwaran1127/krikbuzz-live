@@ -114,6 +114,14 @@ The client opens with a public snapshot, or its matching persisted snapshot and 
 
 The server pings every 20 seconds. Missing pong, a backlog above 1 MiB or an overflowing 512-ball replay buffer terminates the peer. Replay pauses above 256 KiB, with a roughly 30-second stall cutoff. Room cap is 2,000 configured, not a benchmark. Reconnect and replay restore durable deliveries. Auxiliary updates are replaceable using current snapshots.
 
+### Live delivery on shared networks
+
+The server serializes each shared event once. A live ball goes out as plain JSON and keeps its original creation timestamp. A client that negotiates permessage-deflate can receive compressed public match state frames of at least 1 KiB. Each message has its own compression context. Concurrency is capped at four compression jobs. Other clients receive the same JSON uncompressed. The browser's WebSocket implementation handles decompression.
+
+Multiple viewers behind a single public address share bandwidth. Up to three sockets per address receive immediate writes. For larger groups, the server staggers live ball writes over a maximum scheduled 95 ms per address. For 50 clients, the final slot is 49 ms. An address with one viewer remains independent of those groups. The server gives each small live frame a 45 ms head start over subsequent frames in the same burst. A FIFO queue preserves order, counts toward the existing 1 MiB pressure limit and cannot extend the timer on new deliveries. A disconnect clears its timer and queued frames. Replay retains the original high-water mark and buffer algorithm.
+
+This trades a small delay on shared networks for fewer simultaneous transmissions. Timer deadlines are scheduling targets. Neither local timers nor a successful finite benchmark can guarantee internet latency. See [the measured results](TEST_REPORT.md).
+
 ## Grounding and availability
 
 1. **Commentary.** The committed delivery includes factual local text and pending status. The worker reads at most three pending balls and one summary per batch. Gemini receives only outcome facts. A grammar checks the run word, legal outcome, placeholders and punctuation. Cache reuse depends only on facts present in the sentence. Player names come from each delivery. A conditional update changes pending to AI or explicit fallback and publishes a patch with the same seq. Pending rows survive a restart. Failed rows get a final fallback. They do not retry forever.
@@ -124,4 +132,4 @@ The server pings every 20 seconds. Missing pong, a backlog above 1 MiB or an ove
 
 ## Scale boundary
 
-At 100,000 fans, this process would reject connections at its configured cap first. Raising it alone would expose descriptor, TLS, queue memory, serialization, bandwidth and replay pressure. Large score frames and per-peer serialization are costly. A future design would pre-serialize shared frames, send compact deltas, partition gateway rooms behind a load balancer, coordinate a fenced simulator owner, publish through Redis, store replay in a shared indexed log, share rate limits and cache immutable results. Redis Pub/Sub alone cannot replay missed events. Monitor seq age, send backlog, event-loop delay, DB commit latency, provider failures, egress and replay lag. Two-instance G1 is unimplemented. Both local and public tests used 50 clients. See [timings](TEST_REPORT.md).
+At 100,000 fans, this process would reject connections at its configured cap first. Raising it alone would expose descriptor, TLS, queue memory, serialization, bandwidth and replay pressure. Large score frames and per-peer transmission are costly. A future design would send compact deltas, partition gateway rooms behind a load balancer, coordinate a fenced simulator owner, publish through Redis, store replay in a shared indexed log, share rate limits and cache immutable results. Redis Pub/Sub alone cannot replay missed events. Monitor seq age, send backlog, event-loop delay, DB commit latency, provider failures, egress and replay lag. Two-instance G1 is unimplemented. Both local and public tests used 50 clients. See [timings](TEST_REPORT.md).

@@ -1,6 +1,29 @@
 # Verification record
 
-## Live release on 27 December 2026 IST
+## WebSocket update, 27 December 2026 IST
+
+[Live release a5ae796](https://github.com/Vigneshwaran1127/krikbuzz-live/tree/a5ae796b83613cb35845ad18f556cd94cc544842) · [All follow-up measurements](docs/websocket-runs.json) · [How delivery works](ARCHITECTURE.md)
+
+**2,463 of 2,463 live receipts were under one second on the current release.** Each run used 50 simultaneous public WSS clients on one external Windows machine, with ten reconnecting after at least three deliveries. Across the final three runs, 2,100 observations were from balls received live by all 50 together. The other live observations include the 40 clients that stayed connected during the reconnect phase and any already synchronized at startup. All sequences were complete and ordered, without duplicates. All 90 missed frames replayed. Intentional offline time is excluded from live latency.
+
+Times in ms include creation, commit, dispatch, proxy and client receipt. The upper column uses the upper clock offset bound for each run's slowest receipt. These are short tests over one network. Future network conditions can differ.
+
+| Release | Seq window | Live n | Min | Median | p95 |  p99 |  Max | Upper | ≥1 s |
+| ------- | ---------- | -----: | --: | -----: | --: | ---: | ---: | ----: | ---: |
+| 54dc3ee | 493–512    |    870 | 124 |    137 | 201 |  897 | 1099 |  1223 |    5 |
+| 09a4b6a | 598–616    |    870 | 124 |    207 | 288 |  319 |  601 |   727 |    0 |
+| 09a4b6a | 621–639    |    820 | 125 |    218 | 715 | 2698 | 3033 |  3157 |   35 |
+| a5ae796 | 740–758    |    823 | 127 |    162 | 211 |  247 |  265 |   387 |    0 |
+| a5ae796 | 763–780    |    820 | 128 |    162 | 220 |  241 |  572 |   695 |    0 |
+| a5ae796 | 814–832    |    820 | 128 |    165 | 269 |  270 |  493 |   616 |    0 |
+
+- The fresh baseline captured five delays of at least one second. The original longer run below had 17.
+- The first change serialized each event once and paced groups sharing an address. One run passed. Another had 32 late receipts on sequence 636 alone. The server counts include other connections and cannot identify a particular packet as the cause.
+- The final change sends live balls ahead of scorecards with shorter per-address delays. Only public state snapshots use negotiated compression. Two runs were in the first innings, then a third used the larger second-innings scorecard after seq 809. Typical shared-address delivery included a small extra wait compared with the baseline. Observed maxima include this wait.
+- The first two pacing-only runs coincided with 201 VM-wide TCP retransmissions and 49 TCP timeouts. The first two runs on the revised release coincided with 58 retransmissions and one TCP timeout. These aggregate counters also reflect changing traffic and network conditions.
+- Local verification passed TypeScript, lint, formatting, build, 12 unit tests, 18 integration tests and 11 Chrome scenarios. A 50-socket local run measured 3/29/57/61/64 ms for min/median/p95/p99/max over 420 live receipts. Mixed compression support, consecutive commits, duplicate suppression and bounded delay are covered by the stream tests. The public smoke check at 790–793 passed after the release. Public Chrome checks passed across all six viewport widths including an offline reload and catch-up on the new release. The production host, SQLite ledger and API contract are unchanged.
+
+## Initial release on 27 December 2026 IST
 
 [Phoenix deployment](https://krikbuzz-live.129-153-124-89.sslip.io) · [GitHub runtime commit 54dc3ee](https://github.com/Vigneshwaran1127/krikbuzz-live/tree/54dc3eee6a0eb98fbd73d558357c3f3712215432). Ubuntu 24.04, Node 24.24.0, one SQLite database and Caddy. Remote checks originated on a separate Windows machine. Evidence here is a point-in-time observation.
 
@@ -29,7 +52,7 @@ Each external run opened 50 standard WSS sockets, disconnected 10 for at least t
 | Extended subset with all 50 receiving live            |     700 | 123 |    136 | 250 | 1003 | 1178 |
 | VM clients via local Caddy TLS, 50 sockets × 10 balls |     500 |   3 |      6 |  11 |   12 |   12 |
 
-**Sub-second target partially met.** Estimated delays reached one second or more on 17 of 820 live observations in the extended run. Replay age had a median of 3,504 ms, reflecting the planned disconnect. The VM check included TLS through the same proxy and used one clock. It excludes the external route. These tests do not establish the cause of individual outliers or a global latency guarantee.
+**Initial release target partially met.** Estimated delays reached one second or more on 17 of 820 live observations in the extended run. Replay age had a median of 3,504 ms, reflecting the planned disconnect. The VM check included TLS through the same proxy and used one clock. It excludes the external route. These tests do not establish the cause of individual outliers or a global latency guarantee.
 
 The first remote sequence check (64–73) passed, but clock skew made its raw median −18,366 ms unusable. [Calibration](tests/clock.ts) measures six authenticated round trips before and six after. For each sample, server time equals the timestamp of the matching ball plus admin-reported age. Subtracting local receive and send times gives lower and upper offset bounds. The midpoint of their intersection estimates the offset under a stable clock assumption. Corrections for the three runs were +18,501, +18,500 and +18,504 ms respectively. The extended interval was +18,378 to +18,630 ms, about ±126 ms uncertainty. Sub-second classifications are estimates. No system clock was changed.
 
@@ -38,7 +61,7 @@ The first remote sequence check (64–73) passed, but clock skew made its raw me
 ```sh
 URL="https://krikbuzz-live.129-153-124-89.sslip.io"
 npm run smoke -- "$URL"
-npm run load -- "$URL" --clock --extended
+npm run load -- "$URL" --clock --extended --detail
 node --import tsx tests/public-ui.ts "$URL"
 node --import tsx tests/production.ts "$URL" status
 ```
@@ -47,7 +70,7 @@ The public smoke test and ordinary load script require no sign-in. Use a load ta
 
 ## Local checks
 
-Final rerun on 27 December passed **11 unit and 17 integration tests**, the build, **11 Playwright tests** and 50 local connections with 10 reconnects. The 420 live receipts had min/median/p95/p99/max of 5/8/9/9/9 ms. The final suite includes public-root isolation, WebSocket origin and read-only handling, and SQLite backup integrity in addition to the earlier checks below. See [security scope](SECURITY.md).
+The initial release on 27 December passed **11 unit and 17 integration tests**, the build, **11 Playwright tests** and 50 local connections with 10 reconnects. The 420 live receipts had min/median/p95/p99/max of 5/8/9/9/9 ms. That suite includes public-root isolation, WebSocket origin and read-only handling, and SQLite backup integrity in addition to the earlier checks below. See [security scope](SECURITY.md).
 
 Earlier local runs on 27 December 2026 IST. Windows, Node 26.13.1, npm 11.20, built Vite assets, Chrome through Playwright and disposable SQLite fixtures. Source at the application milestone 1e49bcb plus the browser gap test. These earlier measurements cover local fixtures only.
 

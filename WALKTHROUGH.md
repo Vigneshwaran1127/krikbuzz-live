@@ -180,13 +180,13 @@ Future work would put gateways behind a WebSocket-aware load balancer and share 
 38. **How do you prevent fabricated shot direction?** The commentary grammar permits only supplied event details and approved verbs.
 39. **How are calls bounded?** A concurrency cap, a bounded batch, rolling counters, timeouts, cooldown and retries limit provider traffic.
 40. **Why reserve quota for chat?** A supported question can be answered from stored data. Chat must pass the AI gate.
-41. **What does your p95 mean?** The 95th percentile was 9 ms on the development machine and an estimated 250 ms in the longer public test. That external run included 17 receipts of one second or more. Clock calibration used both ends of the test.
+41. **What does your p95 mean?** At least 95% of live observations arrived within that delay. On the current release the three public p95 values were 211, 220 and 269 ms. The largest single estimate was 572 ms, with a conservative clock bound of 695 ms. We decongested shared addresses by spacing ball writes and sending compressed scorecards separately. Typical delay increased slightly and the measured worst case fell.
 42. **Why exclude replay age from live latency?** Replayed balls were generated while the fan was intentionally offline.
 43. **What did the browser test actually verify?** It drove Chrome through responsive panels, account and fan actions, errors, gap repair, offline reload and mocked speech.
 44. **Is speech recognition required?** No. A user can edit or type the question and send it through the same HTTP route.
 45. **Why not cache the authenticated API?** A shared browser could expose private responses. The worker uses a static asset allowlist.
 46. **Why is a public repository insufficient?** The evaluator needs a running HTTPS process with WSS, storage and continuous delivery.
 47. **What does Redis solve?** It can distribute events and shared limits across future gateways, while durable replay still needs storage.
-48. **What remains to prove?** Long-term availability, consistently sub-second internet delivery, actual device push and microphone behavior, and my own code review.
+48. **What remains to prove?** Long-term availability, sub-second delivery under other network conditions, actual device push and microphone behavior, and my own code review.
 
 Rehearse with the source open. Point to the actual function and test before making each claim. Never imply that a proposed deployment or scale design has already been verified.
