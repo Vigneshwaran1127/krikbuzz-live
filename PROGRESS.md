@@ -5,3 +5,4 @@
 Git initialized on main. Dependencies and external access checks in progress. No implementation tests yet. Public deployment pending. No known application defects investigated yet. Next up is the simulator and storage. See REQUIREMENTS.md.
 
 02:09 IST (21h50 to deadline) — Storage, replay, scoring and ownership checks passed 10/10 locally using npm test. HTTP and browser build pending. Render connected, no paid authorization. Next integrate HTTP and AI.
+02:17 IST (21h42 left) - 20/20 tests pass. Gemini Flash-Lite real commentary smoke passed with one request. Both free projects display 15 RPM, 250k TPM, 500 RPD. GitHub remote public and empty, eligible. No paid hosting authorized. Next browser UI, deployment and verification.

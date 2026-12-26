@@ -1,0 +1,400 @@
+import express, {
+  type RequestHandler,
+  type ErrorRequestHandler,
+} from "express";
+import { createServer } from "node:http";
+
+import { randomBytes } from "node:crypto";
+import bcrypt from "bcrypt";
+import jwt from "jsonwebtoken";
+import helmet from "helmet";
+import { z } from "zod";
+import { Store, Problem } from "./store.js";
+import { streams, cursor } from "./stream.js";
+import type { Config } from "./config.js";
+import { Intelligence, type Provider } from "./ai.js";
+import {
+  draw,
+  teams,
+  buckets,
+  type Outcome,
+  type User,
+  type Snapshot,
+} from "../shared/game.js";
+
+export class Limiter {
+  private events = new Map<string, number[]>();
+  allow(key: string, max: number, window: number, now = Date.now()) {
+    const times = (this.events.get(key) ?? []).filter((t) => t > now - window);
+    if (times.length >= max) return false;
+    this.events.set(key, [...times, now]);
+    return true;
+  }
+  clearOld() {
+    for (const [key, times] of this.events)
+      if (times[times.length - 1] < Date.now() - 600000)
+        this.events.delete(key);
+  }
+}
+const authBody = z.object({
+  email: z.string().trim().toLowerCase().max(254).email(),
+  password: z
+    .string()
+    .min(8)
+    .max(72)
+    .refine((p) => Buffer.byteLength(p) <= 72),
+});
+const signupBody = authBody.extend({
+  name: z
+    .string()
+    .trim()
+    .min(2)
+    .max(40)
+    .regex(/^[\p{L}\p{M}\p{N} ._'-]+$/u),
+});
+const prediction = z.object({
+  cycleId: z.number().int().positive().optional(),
+  innings: z.number().int().min(1).max(2),
+  over: z.number().int().positive().max(20),
+  bucket: z.enum(buckets),
+});
+const fields = "id,name,email,role";
+export function createApp(c: Config, provider?: Provider) {
+  const db = new Store(c.DB_FILE, c.OVERS);
+  const rounds = c.NODE_ENV === "test" ? 4 : 12;
+  const dummy = bcrypt.hashSync(randomBytes(24).toString("hex"), rounds);
+  if (c.ADMIN_EMAIL) {
+    const existing = db.rows<User>(
+      "SELECT " + fields + " FROM users WHERE email=?",
+      c.ADMIN_EMAIL,
+    )[0];
+    if (existing && existing.role !== "admin")
+      throw Error("Admin email belongs to an existing fan");
+    db.run(
+      "INSERT INTO users(name,email,hash,role) VALUES('Match admin',?,?,'admin') ON CONFLICT(email) DO UPDATE SET hash=excluded.hash",
+      c.ADMIN_EMAIL,
+      bcrypt.hashSync(c.ADMIN_PASSWORD, rounds),
+    );
+  }
+  const app = express(),
+    server = createServer(app),
+    hub = streams(server, db, c.PUBLIC_ORIGIN),
+    limits = new Limiter();
+  const ai = new Intelligence(db, c, hub.publish, provider);
+  let timer: NodeJS.Timeout | undefined;
+  function tick(outcome: Outcome = draw()) {
+    const { match, delivery } = db.tick(outcome);
+    hub.publish(delivery);
+    hub.publish({ type: "match_state", match });
+    if (delivery.overEnd) {
+      hub.publish({
+        type: "prediction",
+        cycleId: delivery.cycleId,
+        innings: delivery.innings,
+        over: delivery.over,
+      });
+      hub.publish({ type: "leaderboard", leaderboard: db.leaderboard() });
+    }
+    ai.pump();
+    return delivery;
+  }
+  const maintenance = setInterval(() => limits.clearOld(), 60000);
+  const work = setInterval(() => ai.pump(), 500);
+  function start() {
+    if (timer) return;
+    const advance = () => {
+      try {
+        tick();
+      } catch {
+        console.error(
+          "Simulator transaction failed, retrying on next interval",
+        );
+      }
+    };
+    advance();
+    timer = setInterval(advance, c.TICK_MS);
+  }
+  function limit(key: string, max: number, ms: number) {
+    if (!limits.allow(key, max, ms))
+      throw new Problem(429, "Too many requests. Please wait and try again.");
+  }
+  const guard: RequestHandler = (req, res, next) => {
+    const token = req.headers.authorization?.match(/^Bearer (\S+)$/i)?.[1];
+    if (!token) throw new Problem(401, "Please sign in.");
+    let payload;
+    try {
+      payload = jwt.verify(token, c.JWT_SECRET, {
+        algorithms: ["HS256"],
+        issuer: "krikbuzz",
+      });
+    } catch {
+      throw new Problem(401, "Session expired. Please sign in again.");
+    }
+    const user =
+      typeof payload !== "string" &&
+      db.rows<User>(
+        "SELECT " + fields + " FROM users WHERE id=?",
+        Number(payload.sub),
+      )[0];
+    if (!user) throw new Problem(401, "Invalid session.");
+    res.locals.user = user;
+    next();
+  };
+  const admin: RequestHandler = (_req, res, next) => {
+    if (res.locals.user.role !== "admin")
+      throw new Problem(403, "Admins only.");
+    next();
+  };
+  app.disable("x-powered-by");
+  app.set("trust proxy", c.TRUST_PROXY_HOPS);
+  app.use(
+    helmet({
+      contentSecurityPolicy: {
+        directives: {
+          "connect-src": ["'self'", "ws:", "wss:"],
+          "upgrade-insecure-requests": c.NODE_ENV === "production" ? [] : null,
+        },
+      },
+    }),
+  );
+  app.use(
+    "/api",
+    (req, res, next) => {
+      res.set("Cache-Control", "no-store");
+      if (
+        c.PUBLIC_ORIGIN &&
+        req.headers.origin &&
+        req.headers.origin !== c.PUBLIC_ORIGIN
+      )
+        throw new Problem(403, "Unexpected origin.");
+      next();
+    },
+    express.json({ limit: "8kb" }),
+  );
+  app.get("/api/health", (_req, res) => {
+    const m = db.match();
+    if (timer && Date.now() - m.updated > c.TICK_MS * 4)
+      throw new Problem(503, "Feed delayed.");
+    res.json({ status: "ok" });
+  });
+  for (const action of ["signup", "login"]) {
+    app.post("/api/auth/" + action, async (req, res) => {
+      limit(action + req.ip, action === "login" ? 15 : 10, 60000);
+      const input =
+        action === "signup"
+          ? signupBody.parse(req.body)
+          : authBody.parse(req.body);
+      const { email, password } = input;
+      if ("name" in input && typeof input.name === "string") {
+        if (!/[a-zA-Z]/.test(password) || !/[0-9]/.test(password))
+          throw new Problem(400, "Use both letters and numbers.");
+        const hash = await bcrypt.hash(password, rounds);
+        if (
+          !db.run(
+            "INSERT INTO users(name,email,hash) VALUES(?,?,?) ON CONFLICT(email) DO NOTHING",
+            input.name,
+            email,
+            hash,
+          ).changes
+        )
+          throw new Problem(409, "Email already registered.");
+      }
+      const row = db.rows<User & { hash: string }>(
+        "SELECT " + fields + ",hash FROM users WHERE email=?",
+        email,
+      )[0];
+      if (
+        action === "login" &&
+        (!(await bcrypt.compare(password, row?.hash ?? dummy)) || !row)
+      )
+        throw new Problem(401, "Invalid email or password.");
+      const user: User = {
+        id: row.id,
+        email: row.email,
+        name: row.name,
+        role: row.role,
+      };
+      const token = jwt.sign({}, c.JWT_SECRET, {
+        subject: String(user.id),
+        issuer: "krikbuzz",
+        expiresIn: "12h",
+        algorithm: "HS256",
+      });
+      res.status(action === "signup" ? 201 : 200).json({ token, user });
+    });
+  }
+  app.get("/api/me", guard, (_req, res) => res.json({ user: res.locals.user }));
+  const base = "/api/matches/demo";
+  app.get("/api/matches", (_req, res) =>
+    res.json([
+      {
+        id: "demo",
+        status: "live",
+        simulated: true,
+        teams: teams.map((t) => t.name),
+        ...db.match(),
+      },
+    ]),
+  );
+  app.get(base, (_req, res) => {
+    const match = db.match();
+    const snapshot: Snapshot = {
+      match,
+      balls: db.balls(Math.max(0, match.seq - 50), match.seq),
+      chat: db.chat(),
+      leaderboard: db.leaderboard(),
+      summaries: db.summaries(),
+      moderation: ai.enabled,
+      vapid: "",
+    };
+    res.json(snapshot);
+  });
+  app.get(base + "/balls", async (req, res) => {
+    const since = cursor(req.query.since ?? "0");
+    if (since === null) throw new Problem(400, "Invalid sequence.");
+    const end = db.match().seq;
+    let last = since;
+    res.type("application/json").write('{"balls":[');
+    while (last < end && !res.destroyed) {
+      const page = db.balls(last, end);
+      if (!page.length) {
+        res.destroy();
+        return;
+      }
+      const chunk =
+        (last > since ? "," : "") + JSON.stringify(page).slice(1, -1);
+      last = page[page.length - 1].seq;
+      if (!res.write(chunk))
+        await new Promise<void>((resolve) => {
+          function done() {
+            res.off("drain", done);
+            res.off("close", done);
+            resolve();
+          }
+          res.once("drain", done);
+          res.once("close", done);
+        });
+      else await new Promise<void>((resolve) => setImmediate(resolve));
+    }
+    res.end("]}");
+  });
+  app.get(base + "/history", (req, res) => {
+    const before = cursor(req.query.before);
+    if (before === null) throw new Problem(400, "Invalid cursor.");
+    res.json({ balls: db.balls(Math.max(0, before - 51), before - 1) });
+  });
+  app.get(base + "/leaderboard", (_req, res) =>
+    res.json({ leaderboard: db.leaderboard() }),
+  );
+  app.get(base + "/predictions", guard, (_req, res) =>
+    res.json({
+      predictions: db.rows(
+        "SELECT cycleId,innings,over,bucket,actual,points FROM predictions WHERE userId=? ORDER BY cycleId DESC,innings DESC,over DESC LIMIT 100",
+        res.locals.user.id,
+      ),
+    }),
+  );
+  app.post(base + "/predictions", guard, (req, res) => {
+    const pick = db.predict(res.locals.user.id, prediction.parse(req.body));
+    hub.publish({ type: "leaderboard", leaderboard: db.leaderboard() });
+    res.status(201).json({ prediction: pick });
+  });
+  app.get(base + "/chat", (_req, res) => res.json({ messages: db.chat() }));
+  app.post(base + "/chat", guard, async (req, res) => {
+    const user: User = res.locals.user;
+    const { text } = z
+      .object({ text: z.string().trim().min(1).max(300) })
+      .parse(req.body);
+    limit("chat" + user.id, 5, 10000);
+    await ai.moderate(text);
+    const timestamp = Date.now(),
+      id = Number(
+        db.run(
+          "INSERT INTO chat(userId,text,timestamp) VALUES(?,?,?)",
+          user.id,
+          text,
+          timestamp,
+        ).lastInsertRowid,
+      );
+    const message = { id, name: user.name, text, timestamp };
+    hub.publish({ type: "chat", message });
+    res.status(201).json({ message });
+  });
+  app.post(base + "/ask", async (req, res) => {
+    limit("ask" + req.ip, 30, 60000);
+    const { question } = z
+      .object({ question: z.string().trim().min(1).max(250) })
+      .parse(req.body);
+    res.json(await ai.ask(question));
+  });
+  app.post(base + "/simulate", guard, admin, (req, res) => {
+    limit("tick" + req.ip, 10, 10000);
+    const { outcome } = z
+      .object({
+        outcome: z
+          .union([z.literal([0, 1, 2, 3, 4, 6]), z.enum(["Wd", "Nb", "W"])])
+          .optional(),
+      })
+      .parse(req.body ?? {});
+    res.json({ ball: tick(outcome) });
+  });
+  app.get(base + "/admin", guard, admin, (_req, res) => {
+    const { seq, cycleId } = db.match();
+    res.json({
+      seq,
+      cycleId,
+      running: !!timer,
+      clients: hub.count(),
+      active: ai.active,
+      pending: db.rows<{ n: number }>(
+        "SELECT count(*) AS n FROM balls WHERE pending=1",
+      )[0].n,
+      enabled: ai.enabled,
+      quota: ai.usage(),
+      failures: ai.failures,
+      health: "ok",
+      rss: process.memoryUsage().rss,
+      cpu: process.cpuUsage(),
+    });
+  });
+  app.use("/api", () => {
+    throw new Problem(404, "Resource not found.");
+  });
+  app.use(express.static("dist"));
+  const error: ErrorRequestHandler = (err, _req, res, _next) => {
+    if (res.headersSent) {
+      _next(err);
+      return;
+    }
+    if (err instanceof Problem)
+      res.status(err.status).json({ error: err.message });
+    else if (err instanceof z.ZodError || err.status === 400)
+      res.status(400).json({ error: "Check your input and try again." });
+    else if (err.status === 413)
+      res.status(413).json({ error: "Body too large." });
+    else {
+      console.error("Request failed", err.code ?? "internal");
+      res.status(500).json({ error: "Service unavailable." });
+    }
+  };
+  app.use(error);
+  return {
+    app,
+    server,
+    db,
+    hub,
+    ai,
+    tick,
+    start,
+    async close() {
+      clearInterval(timer);
+      clearInterval(maintenance);
+      clearInterval(work);
+      ai.closed = true;
+      hub.close();
+      if (server.listening)
+        await new Promise<void>((resolve) => server.close(() => resolve()));
+      db.db.close();
+    },
+  };
+}
