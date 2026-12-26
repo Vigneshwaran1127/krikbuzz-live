@@ -1,10 +1,21 @@
-# Project handoff
+# Krikbuzz Live handoff
 
-## Foundation
+Updated 27 December 2026, 02:45 IST. About 18h15 to the 21:00 internal target and 21h14 to submission. Follow [PLAN.md](PLAN.md), [REQUIREMENTS.md](REQUIREMENTS.md) and [AGENTS.md](AGENTS.md).
 
-Git initialized on main. Dependencies and external access checks in progress. No implementation tests yet. Public deployment pending. No known application defects investigated yet. Next up is the simulator and storage. See REQUIREMENTS.md.
+## Current task and next action
 
-02:09 IST (21h50 to deadline) — Storage, replay, scoring and ownership checks passed 10/10 locally using npm test. HTTP and browser build pending. Render connected, no paid authorization. Next integrate HTTP and AI.
-02:17 IST (21h42 left) - 20/20 tests pass. Gemini Flash-Lite real commentary smoke passed with one request. Both free projects display 15 RPM, 250k TPM, 500 RPD. GitHub remote public and empty, eligible. No paid hosting authorized. Next browser UI, deployment and verification.
-02:27 IST (21h32 left) - Public lowercase repository created and verified at 02:23 IST. Desktop and mobile UI builds. 8 Playwright tests passed at all requested widths and primary fan flows with mocked AI. Next push, load testing and deployment checks.
-02:36 IST (21h23 left) - 25 Node and 10 Playwright tests passed, local load 50 clients incl 10 reconnects with no lost deliveries. Real Gemini free tier tested on commentary, moderation, Ask and summaries. PWA offline reload passed, push and speech mocks passed. Initial code pushed. Empty Render workspace. User requires zero cost and will identify covered host. Next finish documentation and run smoke on compiled app.
+**Blocked on public hosting.** The owner chose zero spend and will identify an existing always-on host. Render's confirmed My Workspace had no services. Free Render sleeps and cannot preserve the SQLite ledger. No paid deployment or AI billing is authorized. When the host is identified, verify authorization and disk capacity, follow [DEPLOYMENT.md](DEPLOYMENT.md), release to HTTPS with WSS, run smoke and load checks against the public origin, verify all fan flows and update all public links and evidence. Do not submit the form.
+
+## Completed
+
+- 02:04 — Empty project inspected, Git initialized on main, tools and deployment constraints checked.
+- 02:09 — Persistent scoring, prediction locking, exclusive ownership and socket replay passed ten initial checks.
+- 02:17 — API, authentication and AI integration checked. Free-tier settings and real model inventory verified without printing credentials.
+- 02:23 — Created public [krikbuzz-live](https://github.com/Vigneshwaran1127/krikbuzz-live). Verified eligible creation date. Local origin points at the lowercase URL.
+- 02:27 — Compiled the full client and verified six requested viewport widths. First source push succeeded.
+- 02:36 — PWA, optional push and speech, delivery recovery and deployment files pushed. Compiled service launched on http://localhost:3000 using ignored .env and data/krikbuzz.sqlite. Check /api/health before starting another server.
+- 02:45 — All 25 Node tests and 11 Playwright tests passed. Two 50-socket runs had zero missing, repeated or out-of-order deliveries and p95 of 9 ms locally. The running scoreboard reached seq 202 with all latest 50 lines marked AI. Auth, API, moderation, grounding, offline, recovery, load and real provider outcomes recorded in [TEST_REPORT.md](TEST_REPORT.md). Project docs, screenshots, [walkthrough](WALKTHROUGH.md) and [submission draft](SUBMISSION.md) prepared.
+
+## Known limitations
+
+No outstanding failures in the executed automated checks. Vite warns about Lucide client directives. No public host, production uptime, Docker execution, physical PWA install, actual microphone or device notification test. Admin and VAPID require private host configuration. G1 distributed mode is deferred. The implementation is single-process with simplified cricket rules and deliberately constrained statistical questions. Free AI quota can interrupt moderation. Published source and test evidence require personal candidate review. No attestation has been made.
