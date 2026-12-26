@@ -1,0 +1,17 @@
+node_modules/
+dist/
+build/
+*.log
+.env*
+!.env.example
+data/
+*.sqlite*
+test-results/
+playwright-report/
+coverage/
+.tmp/
+*.pem
+*.key
+.vscode/
+.vercel/
+.DS_Store
