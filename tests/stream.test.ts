@@ -64,11 +64,11 @@ test("shared-address batches have bounded delay, including at the per-IP limit",
       waveDelay(i, active),
     );
     assert.equal(waits[0], 0);
-    assert.ok(Math.max(...waits) <= 160);
+    assert.ok(Math.max(...waits) <= 95);
     if (active <= 3) assert.deepEqual(waits, Array(active).fill(0));
     else assert.ok(waits.at(-1)! > 0);
   }
-  assert.equal(waveDelay(49, 50), 128);
+  assert.equal(waveDelay(49, 50), 49);
 });
 
 test(
@@ -89,11 +89,16 @@ test(
         Array.from({ length: 12 }, async (_, i) => {
           const ws = new WebSocket(
             "ws://127.0.0.1:" + addr.port + "/ws?matchId=demo&since=0",
+            { perMessageDeflate: i % 2 === 0 },
           );
           peers.push(ws);
           received[i] = [];
           const [raw] = await once(ws, "message");
           assert.equal(JSON.parse(raw.toString()).synced, true);
+          assert.equal(
+            ws.extensions.includes("permessage-deflate"),
+            i % 2 === 0,
+          );
           ws.on("message", (data) => {
             const e = JSON.parse(data.toString());
             received[i].push(e.type + ":" + (e.seq ?? e.match.seq));

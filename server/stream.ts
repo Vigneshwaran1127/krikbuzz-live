@@ -15,18 +15,20 @@ export function cursor(value: unknown) {
 type Peer = {
   socket: WebSocket;
   address: Address;
-  pace: (delay: number) => void;
+  pending?: {
+    timer: NodeJS.Timeout;
+    bytes: number;
+    frames: { text: string; compress: boolean }[];
+  };
   alive: boolean;
   last: number;
   buffer: Ball[] | null;
 };
 type Address = { active: number; attempts: number[] };
-// Keep the small live frame and the following state update together on shared
-// links. Spread large same-address bursts across at most 160 ms. A single
-// viewer and the first three sockets never wait for a timer.
+// Prioritize live balls over scorecards and smooth bursts to shared networks.
+// A single viewer has no wait. Even at 128 peers the last ball starts by slot 95.
 export function waveDelay(position: number, active: number) {
-  const width = Math.max(3, Math.ceil(active / 21));
-  return Math.floor(position / width) * 8;
+  return active <= 3 ? 0 : Math.floor(position * Math.min(1, 96 / active));
 }
 export const congested = (size: number) => size > 1024 * 1024;
 export function streams(
@@ -39,25 +41,68 @@ export function streams(
   const wss = new WebSocketServer({
     noServer: true,
     maxPayload: 1024,
-    perMessageDeflate: false,
+    // Only compress public state snapshots. Never share a compression context
+    // between messages or spend time deflating the latency-sensitive ball.
+    perMessageDeflate: {
+      clientNoContextTakeover: true,
+      serverNoContextTakeover: true,
+      serverMaxWindowBits: 11,
+      threshold: 1024,
+      concurrencyLimit: 4,
+      zlibDeflateOptions: { level: 2, memLevel: 5 },
+    },
   });
   const rooms = new Map<string, Set<Peer>>([["demo", new Set()]]);
-  function send(p: Peer, frame: string) {
+  function send(p: Peer, frame: string, compress = false) {
     if (p.socket.readyState !== WebSocket.OPEN) return false;
-    if (congested(p.socket.bufferedAmount)) {
+    const bytes = p.pending ? Buffer.byteLength(frame) + 16 : 0;
+    if (congested(p.socket.bufferedAmount + (p.pending?.bytes ?? 0) + bytes)) {
       p.socket.terminate();
       return false;
     }
-    p.socket.send(frame);
+    if (p.pending) {
+      p.pending.frames.push({ text: frame, compress });
+      p.pending.bytes += bytes;
+    } else p.socket.send(frame, { compress });
     return true;
   }
-  function apply(p: Peer, b: Ball, frame?: string) {
+  function startBurst(p: Peer, ball: string, delay: number) {
+    // Release the small ball first, then the queued state and commentary in
+    // their original order. A second commit joins the queue without resetting it.
+    function flush() {
+      const pending = p.pending;
+      p.pending = undefined;
+      if (pending)
+        for (const item of pending.frames)
+          if (!send(p, item.text, item.compress)) break;
+    }
+    function first() {
+      if (p.socket.readyState !== WebSocket.OPEN || !p.pending) return;
+      p.socket.send(ball, { compress: false });
+      p.pending.bytes -= Buffer.byteLength(ball) + 16;
+      p.pending.timer = setTimeout(flush, 45);
+    }
+    p.pending = {
+      timer: setTimeout(first, delay),
+      bytes: Buffer.byteLength(ball) + 16,
+      frames: [],
+    };
+  }
+  function apply(p: Peer, b: Ball, frame?: string, delay?: number) {
     if (b.seq <= p.last) return true;
     if (b.seq !== p.last + 1) {
       p.socket.close(1011, "Gap");
       return false;
     }
-    if (!send(p, frame ?? JSON.stringify(b))) return false;
+    if (
+      frame &&
+      delay !== undefined &&
+      !p.pending &&
+      p.socket.readyState === WebSocket.OPEN &&
+      !congested(p.socket.bufferedAmount)
+    )
+      startBurst(p, frame, delay);
+    else if (!send(p, frame ?? JSON.stringify(b))) return false;
     p.last = b.seq;
     return true;
   }
@@ -69,7 +114,7 @@ export function streams(
     if (!room?.size) return;
     const frame = JSON.stringify(event);
     if (event.type !== "ball") {
-      for (const peer of room) send(peer, frame);
+      for (const peer of room) send(peer, frame, event.type === "match_state");
       return;
     }
     const b = event as Ball;
@@ -83,7 +128,8 @@ export function streams(
         if (group.active > 3 && b.seq === peer.last + 1) {
           const index = positions.get(group) ?? 0;
           positions.set(group, index + 1);
-          peer.pace(waveDelay(index, group.active));
+          apply(peer, b, frame, waveDelay(index, group.active));
+          continue;
         }
         apply(peer, b, frame);
       }
@@ -139,21 +185,9 @@ export function streams(
     }
     wss.handleUpgrade(req, socket, head, (ws) => {
       group.active++;
-      let flush: NodeJS.Timeout | undefined;
-      function pace(delay: number) {
-        if (!delay || flush || socket.destroyed) return;
-        // Keep ws frame ordering and bufferedAmount accounting in the
-        // underlying writable. Never extend a pending flush on another tick.
-        socket.cork();
-        flush = setTimeout(() => {
-          flush = undefined;
-          socket.uncork();
-        }, delay);
-      }
       const p: Peer = {
         socket: ws,
         address: group,
-        pace,
         last: since,
         alive: true,
         buffer: [],
@@ -161,7 +195,8 @@ export function streams(
       room.add(p);
       ws.on("error", () => ws.terminate())
         .on("close", () => {
-          clearTimeout(flush);
+          clearTimeout(p.pending?.timer);
+          p.pending = undefined;
           group.active--;
           room.delete(p);
         })
@@ -196,6 +231,7 @@ export function streams(
               match: store.match(),
               synced: true,
             }),
+            true,
           );
         } catch {
           ws.close(1011, "Replay unavailable");
