@@ -50,9 +50,18 @@ test("only wickets trigger a mock push and expired endpoints are cleaned up", as
     sub.endpoint,
     JSON.stringify(sub),
   );
-  const send = t.mock.fn(async () => {
-    throw new webpush.WebPushError("gone", 410, {}, "expired", sub.endpoint);
-  });
+  const send = t.mock.fn(
+    async (
+      _subscription: webpush.PushSubscription,
+      payload?: string | Buffer | null,
+    ) => {
+      assert.deepEqual(JSON.parse(String(payload)), {
+        seq: 2,
+        body: "Dev Menon bowled by Adil Gill · 1/1",
+      });
+      throw new webpush.WebPushError("gone", 410, {}, "expired", sub.endpoint);
+    },
+  );
   const push = notifier(db, cfg, send);
   await push.notify(db.tick(1).delivery);
   assert.equal(send.mock.callCount(), 0);

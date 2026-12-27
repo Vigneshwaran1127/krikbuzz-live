@@ -18,6 +18,27 @@ import {
 import { Store } from "../server/store.js";
 const play = (...outcomes: Outcome[]) =>
   outcomes.reduce((m, b) => deliver(m, b).match, initial(1));
+test("early chase settles the partial over including extras, voids future picks and rejects stale cycles", (t) => {
+  const db = new Store(":memory:", 2);
+  t.after(() => db.db.close());
+  db.run("INSERT INTO users(name,email,hash) VALUES('fan','test','test')");
+  for (const over of [1, 2])
+    db.predict(1, { cycleId: 1, innings: 2, over, bucket: "6-10" });
+  for (let i = 0; i < 12; i++) db.tick(0);
+  db.tick("Nb");
+  assert.deepEqual(
+    db
+      .rows("SELECT over,actual,points FROM predictions")
+      .map((row) => Object.assign({}, row)),
+    [{ over: 1, actual: "0-5", points: 3 }],
+  );
+  db.tick(1);
+  assert.throws(
+    () => db.predict(1, { cycleId: 1, innings: 2, over: 2, bucket: "11+" }),
+    { status: 409 },
+  );
+  assert.equal(db.leaderboard()[0].points, 3);
+});
 test("run rate uses integer balls", () => {
   assert.equal(overs(100), "16.4");
   assert.equal(rate(145, 100), 8.7);

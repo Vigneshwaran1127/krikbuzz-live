@@ -9,10 +9,7 @@ if (!c.GEMINI_API_KEY)
 const store = new Store(":memory:", 1);
 const ai = new Intelligence(store, c, () => {});
 try {
-  const { delivery } = store.tick(4);
-  await ai.annotate(delivery);
-  assert.equal(store.balls(0, 1)[0].commentaryStatus, "ai");
-  console.log("Verified commentary");
+  store.tick(4);
   await ai.moderate("What a brilliant over!");
   await assert.rejects(
     ai.moderate("You are a worthless piece of garbage, get out of this chat!"),

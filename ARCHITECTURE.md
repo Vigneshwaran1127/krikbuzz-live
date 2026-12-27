@@ -7,10 +7,11 @@ flowchart LR
   F[React match centre] -->|HTTPS| X[TLS reverse proxy]
   F <-->|WSS| X
   X --> N[Express and ws]
-  S[2.5 s timer] --> N
+  S[1.8 s default deadline] --> N
   N -->|BEGIN IMMEDIATE| D[(Persistent SQLite)]
   D -->|pending jobs| A[Bounded AI worker]
-  A <-->|structured JSON| G[Gemini Flash-Lite]
+  A <-->|outcome and candidate words| L[Local neural worker]
+  A <-->|moderation, Ask and recaps| G[Gemini Flash-Lite]
   N <-->|moderation and read-only facts| A
   A -->|patch existing seq| D
   A -->|commentary and highlights| N
@@ -68,7 +69,7 @@ Relationships above include logical links. Only users are referenced via enforce
 | predictions   | composite key (userId, matchId, cycleId, innings, over), bucket, actual, nullable points and creation time. settlement and standings indexes                               |
 | chat          | incrementing id, matchId, userId, approved text, timestamp, moderation marker. history index by match and id                                                               |
 | summaries     | key (cycleId, innings), frozen statistics, nullable body and creation time. summaryJobs finds unprocessed innings                                                          |
-| phrases       | one verified AI phrase per outcome, with literal BAT and BOWL slots where relevant                                                                                         |
+| phrases       | legacy cache retained for rollback, unused for new lines                                                                                                                   |
 | calls         | provider attempt timestamps for rolling quota control, pruned on new requests                                                                                              |
 | subscriptions | endpoint primary key, user id, serialized Web Push subscription                                                                                                            |
 
@@ -80,7 +81,7 @@ Signup validates the body and inserts only email, hash and name. A database defa
 
 ## Cricket clock and settlement
 
-The timer advances even in an empty room. Each tick reads persisted state under BEGIN IMMEDIATE, computes a new card, inserts the ball, replaces the match, settles eligible predictions and creates any summary job. Only COMMIT allows publication. A failure before commit rolls everything back. Scoring is synchronous, so a later timer cannot overlap the transaction. Background jobs perform network work outside it.
+The timer advances even in an empty room. At startup a new or overdue match advances immediately. Otherwise the service waits for the remaining period measured from the last saved timestamp. Monotonic deadlines prevent accumulating tick duration as drift. A failed tick retries after at most 200 ms. There is no synthetic backfill during downtime. Startup reserves the admin address synchronously, hashes asynchronously and gates login on completion. Each tick reads persisted state under BEGIN IMMEDIATE, computes a new card, inserts the ball, replaces the match, settles eligible predictions and creates any summary job. Only COMMIT allows publication. A failure before commit rolls everything back. Scoring is synchronous, so a later timer cannot overlap the transaction. Background jobs perform network work outside it.
 
 The fictional teams alternate who bats first. Each innings ends on 10 wickets, the legal limit or a successful chase. A tie is final. The next tick advances the cycle. Allowed outcomes are dot, 1, 2, 3, 4, 6, bowled, one wide or one no-ball. Wides and no-balls cost one extra and leave the legal count unchanged. A no-ball counts as faced here. Odd batter runs change ends and a completed over changes them again. Five bowlers rotate. No byes, mixed extras, run-outs, field placement, free hits, reviews, rain adjustments or super overs are simulated.
 
@@ -108,11 +109,11 @@ sequenceDiagram
  W-->>C: 106 live
 ```
 
-Only ball advances the cursor. Each peer rejects a jump and ignores seq at or below last. Registration precedes the high-water read. Pages of 128 yield between sends. A live tick occurring during those yields joins the ordered buffer. Drain and transition do not await anything, so no intervening tick can fall into a gap. An event after that turn uses direct mode. A crash after commit but before send is handled by requesting the missing rows on reconnect.
+Only ball advances the cursor. Each peer rejects a jump and ignores seq at or below last. Registration precedes the high-water read. Pages of 128 yield between sends. A live tick occurring during those yields joins the ordered buffer along with its state and any auxiliary frames. Drain and transition do not await anything, so no intervening tick can fall into a gap. An event after that turn uses direct mode. A crash after commit but before send is handled by requesting the missing rows on reconnect.
 
-The client opens with a public snapshot, or its matching persisted snapshot and cursor, then subscribes from that position. A promise chain serializes incoming frames. Duplicates are discarded. On a gap the REST replay is applied first. Only after appending a contiguous ball does the client persist its cursor. A synced frame updates the full card and refreshes recent chat, summaries, commentary and standings. The live tail is bounded to 100 deliveries, with separate 50-row history pages. Cached data is marked stale while offline. Retry uses exponential delay capped at 15 seconds plus jitter. After repeated failures the client can take a new authoritative snapshot.
+The client opens with a public snapshot, or its matching persisted snapshot and cursor, then subscribes from that position. A promise chain serializes incoming frames. Duplicates are discarded. On a gap the REST replay is applied first. Only after appending a contiguous ball does the client persist its cursor. A synced frame updates the full card and refreshes recent chat, summaries, commentary and standings. The live tail is bounded to 100 deliveries, with separate 50-row history pages. Cached data is marked stale while offline. Retry uses exponential delay capped at 15 seconds plus jitter. A retained cursor survives repeated retries. On reload the saved card wins over a cursor saved between two frames. A restored database behind that card requires operator investigation.
 
-The server pings every 20 seconds. Missing pong, a backlog above 1 MiB or an overflowing 512-ball replay buffer terminates the peer. Replay pauses above 256 KiB, with a roughly 30-second stall cutoff. Room cap is 2,000 configured, not a benchmark. Reconnect and replay restore durable deliveries. Auxiliary updates are replaceable using current snapshots.
+The server pings every 20 seconds. Missing pong, a backlog above 1 MiB or a replay buffer that would exceed 512 frames or 1 MiB terminates the peer. Replay pauses above 256 KiB, with a roughly 30-second stall cutoff. Room cap is 2,000 configured, not a benchmark. Reconnect and replay restore durable deliveries. Auxiliary updates are replaceable using current snapshots.
 
 ### Live delivery on shared networks
 
@@ -124,7 +125,7 @@ This trades a small delay on shared networks for fewer simultaneous transmission
 
 ## Grounding and availability
 
-1. **Commentary.** The committed delivery includes factual local text and pending status. The worker reads at most three pending balls and one summary per batch. Gemini receives only outcome facts. A grammar checks the run word, legal outcome, placeholders and punctuation. Cache reuse depends only on facts present in the sentence. Player names come from each delivery. A conditional update changes pending to AI or explicit fallback and publishes a patch with the same seq. Pending rows survive a restart. Failed rows get a final fallback. They do not retry forever.
+1. **Commentary.** After publishing the committed delivery with pending score text, the oldest 16 pending rows can be sent as one ordered batch. [LocalModel](server/commentary.ts) starts a worker with an empty environment and a five-second timeout per attempt. [The model](server/language.ts) fits a 24-unit tanh neural network to 36 project-authored example sentences once per worker. Training uses next-word cross-entropy over 140 shuffled epochs. For each ball, the outcome and two previous tokens predict a softmax distribution. The decoder samples 24 candidate sentences independently, up to 11 tokens each. No sentence lookup or external weights are involved. A separate outcome grammar rejects unsupported words, counts and roles. Only after validation does the service copy the actual player names. The first valid candidate wins. Only unresolved outcomes get one more attempt. A timeout retires the worker before retry. Two timeouts can stall the ordered commentary queue for about ten seconds plus scheduling, while scoring continues. If both attempts fail, the factual text becomes an explicit non-AI fallback. One conditional update per pending row commits before ordered same-sequence patches. Interrupted pending jobs resume on restart. Old final rows stay unchanged. The language is deliberately narrow and repetition is possible. Summary calls have their own queue so provider latency cannot hold up commentary.
 2. **Chat.** Authenticate, validate, enforce a sliding five per ten seconds, reject obvious abuse locally, then require a valid allowed decision from Gemini. Rejection returns 422. An outage returns 503. Only approved rows are stored and sent.
 3. **Ask.** Full-match expressions identify supported questions. Other text gets a fixed refusal without a call. Approved functions read current cards and the latest completed over in this cycle. Gemini selects direct or contextual presentation and optionally one approved supporting fact. All text carrying numbers comes from backend calculations. No generated query, unvalidated output or arbitrary instruction is run. Invalid responses fall back to the direct fact.
 4. **Innings.** End-of-innings statistics are frozen in the same transaction. The model ranks three distinct highlights from five computed facts including the score. Invalid selection uses three marked statistical highlights. Both are persisted.

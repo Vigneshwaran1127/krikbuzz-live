@@ -22,7 +22,8 @@ type Peer = {
   };
   alive: boolean;
   last: number;
-  buffer: Ball[] | null;
+  buffer: (Ball | { frame: string; compress: boolean })[] | null;
+  replayBytes: number;
 };
 type Address = { active: number; attempts: number[] };
 // Prioritize live balls over scorecards and smooth bursts to shared networks.
@@ -113,16 +114,19 @@ export function streams(
     const room = rooms.get(matchId);
     if (!room?.size) return;
     const frame = JSON.stringify(event);
-    if (event.type !== "ball") {
-      for (const peer of room) send(peer, frame, event.type === "match_state");
-      return;
-    }
+    const bytes = Buffer.byteLength(frame);
+    const compress = event.type === "match_state";
     const b = event as Ball;
     const positions = new Map<Address, number>();
     for (const peer of room) {
       if (peer.buffer) {
-        if (peer.buffer.length >= 512) peer.socket.terminate();
-        else peer.buffer.push(b);
+        // A state or commentary patch must never overtake its delivery.
+        peer.replayBytes += bytes;
+        if (peer.buffer.length >= 512 || congested(peer.replayBytes))
+          peer.socket.terminate();
+        else peer.buffer.push(event.type === "ball" ? b : { frame, compress });
+      } else if (event.type !== "ball") {
+        send(peer, frame, compress);
       } else {
         const group = peer.address;
         if (group.active > 3 && b.seq === peer.last + 1) {
@@ -191,6 +195,7 @@ export function streams(
         last: since,
         alive: true,
         buffer: [],
+        replayBytes: 0,
       };
       room.add(p);
       ws.on("error", () => ws.terminate())
@@ -222,7 +227,14 @@ export function streams(
             setImmediate(replay);
             return;
           }
-          for (const b of p.buffer ?? []) if (!apply(p, b)) return;
+          for (const item of p.buffer ?? []) {
+            if (
+              "frame" in item
+                ? !send(p, item.frame, item.compress)
+                : !apply(p, item)
+            )
+              return;
+          }
           p.buffer = null;
           send(
             p,

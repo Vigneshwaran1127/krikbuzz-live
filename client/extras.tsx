@@ -46,17 +46,26 @@ export function Voice({ write }: { write: (s: string) => void }) {
       const r = new Speech();
       ref.current = r;
       r.lang = "en-IN";
-      r.onresult = (e) => write(e.results[0][0].transcript.slice(0, 250));
-      r.onerror = (e) =>
+      r.onresult = (e) => {
+        const transcript = e.results[0]?.[0]?.transcript?.trim();
+        if (transcript) write(transcript.slice(0, 250));
+        else setError("No speech detected. Try again or type your question.");
+      };
+      r.onerror = (e) => {
+        setLive(false);
         setError(
-          e.error === "not-allowed"
+          e.error === "not-allowed" || e.error === "service-not-allowed"
             ? "Microphone permission denied."
             : "Voice unavailable. Type your question instead.",
         );
-      r.onend = () => setLive(false);
-      r.start();
+      };
+      r.onend = () => {
+        if (ref.current === r) setLive(false);
+      };
       setLive(true);
+      r.start();
     } catch {
+      setLive(false);
       setError("Voice input could not start.");
     }
   }

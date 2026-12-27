@@ -8,13 +8,17 @@
 
 ## Three-line description
 
+Use after the candidate is deployed and verified. The current release still uses Gemini phrase reuse.
+
 ```text
-Krikbuzz Live simulates T20 cricket with live scores, over predictions, rankings, moderated chat and grounded match Q&A.
-I built it with React, TypeScript, Node.js, SQLite, replayable WebSockets and Gemini Flash-Lite.
-Next I’d reduce delivery delays on slow networks and automate off-host backup verification.
+Krikbuzz Live simulates T20 cricket with replayable live scores, predictions, rankings, moderated chat and scorecard Q&A.
+React, TypeScript, Node.js and SQLite power the match. A small local neural model generates commentary with a labeled score fallback.
+Next I’d improve recovery during outages and automate off-host backup checks.
 ```
 
-## Release evidence
+## Historical release evidence
+
+The new scheduler, replay changes and local neural commentary are pending release approval. Do not present local results as public verification. See [the current report](TEST_REPORT.md).
 
 All mandatory endpoints were exercised on the [live service](https://krikbuzz-live.129-153-124-89.sslip.io). Fan and admin checks, immutable picks and settlement, leaderboard updates, moderation, grounded score and refusal, live AI commentary, reconnect, responsive views and service restart passed the tested scenarios. [The evidence](TEST_REPORT.md) and [requirement matrix](REQUIREMENTS.md) detail the limits.
 

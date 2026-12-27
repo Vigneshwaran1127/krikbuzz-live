@@ -1,0 +1,456 @@
+{
+  "date": "2026-12-27 IST",
+  "platform": "Windows 10.0.26300 x64, Node 26.13.1, npm 11.20.0, local loopback",
+  "tickMs": 1800,
+  "normal": {
+    "url": "http://127.0.0.1:55544",
+    "clients": 50,
+    "reconnected": 10,
+    "reconnectToSyncMs": {
+      "n": 10,
+      "min": 27,
+      "median": 28,
+      "p95": 28,
+      "p99": 28,
+      "max": 28
+    },
+    "normalGapMs": {
+      "n": 9,
+      "min": 1788,
+      "median": 1800,
+      "p95": 1812,
+      "p99": 1812,
+      "max": 1812
+    },
+    "verifiedLines": 10,
+    "restarts": [],
+    "initial": 1,
+    "finish": 10,
+    "missing": 0,
+    "duplicates": 0,
+    "outOfOrder": 0,
+    "liveMs": {
+      "n": 420,
+      "min": 6,
+      "median": 93,
+      "p95": 125,
+      "p99": 136,
+      "max": 138
+    },
+    "fullCohortMs": {
+      "n": 300,
+      "min": 7,
+      "median": 98,
+      "p95": 131,
+      "p99": 136,
+      "max": 138
+    },
+    "frameBytes": {
+      "match_state": 594775,
+      "commentary": 61671,
+      "ball": 254360,
+      "prediction": 2160,
+      "leaderboard": 1560
+    },
+    "atLeastOneSecond": 0,
+    "replayedAgeMs": {
+      "n": 30,
+      "min": 82,
+      "median": 1892,
+      "p95": 3694,
+      "p99": 3694,
+      "max": 3694
+    },
+    "matchesMs": {
+      "n": 15,
+      "min": 1.13,
+      "median": 3.04,
+      "p95": 48.09,
+      "p99": 48.09,
+      "max": 48.09
+    },
+    "resourceScope": "server and test client",
+    "combinedPeakMiB": 143.4,
+    "combinedCpuPercentOfOneCore": 7.1
+  },
+  "extended": {
+    "url": "http://127.0.0.1:61981",
+    "clients": 50,
+    "reconnected": 50,
+    "reconnectToSyncMs": {
+      "n": 210,
+      "min": 16,
+      "median": 76,
+      "p95": 84,
+      "p99": 85,
+      "max": 86
+    },
+    "normalGapMs": {
+      "n": 21,
+      "min": 1786,
+      "median": 1802,
+      "p95": 1813,
+      "p99": 1815,
+      "max": 1815
+    },
+    "verifiedLines": 26,
+    "restarts": [
+      {
+        "slowRequest": true,
+        "seq": 19,
+        "gapMs": 1923,
+        "ageAtStopMs": 719,
+        "unavailableMs": 1194,
+        "requestToListenMs": 1203,
+        "delay": 0,
+        "crash": false,
+        "replayToSyncMs": 87
+      },
+      {
+        "slowRequest": false,
+        "seq": 21,
+        "gapMs": 2602,
+        "ageAtStopMs": 1663,
+        "unavailableMs": 924,
+        "requestToListenMs": 938,
+        "delay": 0,
+        "crash": false,
+        "replayToSyncMs": 89
+      },
+      {
+        "slowRequest": false,
+        "seq": 23,
+        "gapMs": 2661,
+        "ageAtStopMs": 1508,
+        "unavailableMs": 1128,
+        "requestToListenMs": 1152,
+        "delay": 150,
+        "crash": true,
+        "replayToSyncMs": 79
+      },
+      {
+        "slowRequest": false,
+        "seq": 25,
+        "gapMs": 4638,
+        "ageAtStopMs": 509,
+        "unavailableMs": 4117,
+        "requestToListenMs": 4128,
+        "delay": 3200,
+        "crash": false,
+        "replayToSyncMs": 114
+      }
+    ],
+    "initial": 1,
+    "finish": 26,
+    "missing": 0,
+    "duplicates": 0,
+    "outOfOrder": 0,
+    "liveMs": {
+      "n": 1020,
+      "min": 3,
+      "median": 96,
+      "p95": 128,
+      "p99": 137,
+      "max": 139
+    },
+    "fullCohortMs": {
+      "n": 900,
+      "min": 3,
+      "median": 99,
+      "p95": 129,
+      "p99": 137,
+      "max": 139
+    },
+    "frameBytes": {
+      "match_state": 1709314,
+      "commentary": 178584,
+      "ball": 710790,
+      "prediction": 5400,
+      "leaderboard": 3900
+    },
+    "perBall": [
+      "2/50/88/139/0",
+      "3/50/78/126/0",
+      "4/50/79/126/0",
+      "5/50/75/129/0",
+      "6/50/4/61/0",
+      "7/50/6/63/0",
+      "8/50/4/61/0",
+      "9/40/31/79/0",
+      "10/40/76/120/0",
+      "11/40/32/70/0",
+      "12/50/78/127/0",
+      "13/50/74/124/0",
+      "14/50/79/125/0",
+      "15/50/76/126/0",
+      "16/50/79/131/0",
+      "17/50/76/135/0",
+      "18/50/79/123/0",
+      "20/50/3/52/0",
+      "22/50/79/133/0",
+      "24/50/72/129/0",
+      "26/50/79/131/0"
+    ],
+    "atLeastOneSecond": 0,
+    "replayedAgeMs": {
+      "n": 230,
+      "min": 59,
+      "median": 160,
+      "p95": 1908,
+      "p99": 3714,
+      "max": 3715
+    },
+    "matchesMs": {
+      "n": 19,
+      "min": 0.91,
+      "median": 3.45,
+      "p95": 37.3,
+      "p99": 37.3,
+      "max": 37.3
+    },
+    "resourceScope": "test client only",
+    "combinedPeakMiB": 110.6,
+    "combinedCpuPercentOfOneCore": 2.9
+  },
+  "commentary": {
+    "calls": 900,
+    "coldWorkerMs": 295.648,
+    "warmWorkerMs": {
+      "n": 899,
+      "min": 0.315,
+      "median": 0.608,
+      "p95": 1.08,
+      "p99": 1.86,
+      "max": 3.362
+    },
+    "coldMs": 300.028,
+    "warmMs": {
+      "n": 899,
+      "min": 1.178,
+      "median": 2.079,
+      "p95": 2.922,
+      "p99": 3.93,
+      "max": 5.338
+    },
+    "byOutcome": [
+      {
+        "outcome": 0,
+        "generated": 100,
+        "seenInTraining": 73,
+        "fallback": 0,
+        "invalidCandidates": 260,
+        "accepted": "Adil Gill bowls a dot ball to Aarav Nair!",
+        "rejected": "BAT adds no run off BOWL.",
+        "distinctForms": 6,
+        "warmMs": {
+          "n": 99,
+          "min": 1.554,
+          "median": 2.219,
+          "p95": 2.922,
+          "p99": 4.81,
+          "max": 4.81
+        }
+      },
+      {
+        "outcome": 1,
+        "generated": 100,
+        "seenInTraining": 34,
+        "fallback": 0,
+        "invalidCandidates": 74,
+        "accepted": "Aarav Nair scores one run off Adil Gill.",
+        "rejected": "BAT takes four runs off BOWL.",
+        "distinctForms": 12,
+        "warmMs": {
+          "n": 100,
+          "min": 1.563,
+          "median": 2.099,
+          "p95": 2.971,
+          "p99": 4.541,
+          "max": 4.998
+        }
+      },
+      {
+        "outcome": 2,
+        "generated": 100,
+        "seenInTraining": 39,
+        "fallback": 0,
+        "invalidCandidates": 69,
+        "accepted": "Dev Menon adds two runs from Adil Gill!",
+        "rejected": "BOWL delivers a dot runs off BOWL.",
+        "distinctForms": 12,
+        "warmMs": {
+          "n": 100,
+          "min": 1.45,
+          "median": 2.129,
+          "p95": 2.907,
+          "p99": 3.267,
+          "max": 4.34
+        }
+      },
+      {
+        "outcome": 3,
+        "generated": 100,
+        "seenInTraining": 50,
+        "fallback": 0,
+        "invalidCandidates": 63,
+        "accepted": "Dev Menon adds three runs off Adil Gill.",
+        "rejected": "BAT scores six runs against BOWL!",
+        "distinctForms": 10,
+        "warmMs": {
+          "n": 100,
+          "min": 1.178,
+          "median": 2.196,
+          "p95": 2.975,
+          "p99": 4.216,
+          "max": 5.338
+        }
+      },
+      {
+        "outcome": 4,
+        "generated": 100,
+        "seenInTraining": 38,
+        "fallback": 0,
+        "invalidCandidates": 81,
+        "accepted": "Aarav Nair adds four runs off Adil Gill!",
+        "rejected": "BAT gets four runs from runs off BOWL.",
+        "distinctForms": 12,
+        "warmMs": {
+          "n": 100,
+          "min": 1.595,
+          "median": 2.133,
+          "p95": 2.77,
+          "p99": 3.086,
+          "max": 3.412
+        }
+      },
+      {
+        "outcome": 6,
+        "generated": 100,
+        "seenInTraining": 33,
+        "fallback": 0,
+        "invalidCandidates": 56,
+        "accepted": "Aarav Nair takes six runs against Adil Gill!",
+        "rejected": "BAT scores six runs six BOWL.",
+        "distinctForms": 12,
+        "warmMs": {
+          "n": 100,
+          "min": 1.531,
+          "median": 2.144,
+          "p95": 2.885,
+          "p99": 3.405,
+          "max": 3.61
+        }
+      },
+      {
+        "outcome": "W",
+        "generated": 100,
+        "seenInTraining": 100,
+        "fallback": 0,
+        "invalidCandidates": 109,
+        "accepted": "Nikhil Jain bowls Dev Menon!",
+        "rejected": "BOWL bowls down!",
+        "distinctForms": 2,
+        "warmMs": {
+          "n": 100,
+          "min": 1.337,
+          "median": 1.931,
+          "p95": 3.09,
+          "p99": 3.53,
+          "max": 3.548
+        }
+      },
+      {
+        "outcome": "Wd",
+        "generated": 100,
+        "seenInTraining": 100,
+        "fallback": 0,
+        "invalidCandidates": 76,
+        "accepted": "Nikhil Jain sends down a wide!",
+        "rejected": "BOWL delivers a wide sends down a wide.",
+        "distinctForms": 3,
+        "warmMs": {
+          "n": 100,
+          "min": 1.355,
+          "median": 1.961,
+          "p95": 2.985,
+          "p99": 3.93,
+          "max": 4.081
+        }
+      },
+      {
+        "outcome": "Nb",
+        "generated": 100,
+        "seenInTraining": 100,
+        "fallback": 0,
+        "invalidCandidates": 68,
+        "accepted": "Nikhil Jain delivers a no-ball!",
+        "rejected": "BOWL sends run a no-ball.",
+        "distinctForms": 3,
+        "warmMs": {
+          "n": 100,
+          "min": 1.311,
+          "median": 1.879,
+          "p95": 2.595,
+          "p99": 2.971,
+          "max": 4.65
+        }
+      }
+    ],
+    "remote": {
+      "day": 0,
+      "minute": 0
+    }
+  },
+  "cold": [
+    {
+      "outcome": 2,
+      "firstStatus": "pending",
+      "finalStatus": "ai",
+      "source": "local-neural",
+      "spawnToListenMs": 881,
+      "ballToReceiptMs": 27,
+      "ballToLineMs": 242,
+      "spawnToLineMs": 1123
+    },
+    {
+      "outcome": 1,
+      "firstStatus": "pending",
+      "finalStatus": "ai",
+      "source": "local-neural",
+      "spawnToListenMs": 866,
+      "ballToReceiptMs": 19,
+      "ballToLineMs": 239,
+      "spawnToLineMs": 1106
+    },
+    {
+      "outcome": 0,
+      "firstStatus": "pending",
+      "finalStatus": "ai",
+      "source": "local-neural",
+      "spawnToListenMs": 789,
+      "ballToReceiptMs": 20,
+      "ballToLineMs": 246,
+      "spawnToLineMs": 1035
+    },
+    {
+      "outcome": 1,
+      "firstStatus": "pending",
+      "finalStatus": "ai",
+      "source": "local-neural",
+      "spawnToListenMs": 778,
+      "ballToReceiptMs": 17,
+      "ballToLineMs": 320,
+      "spawnToLineMs": 1099
+    },
+    {
+      "outcome": "Wd",
+      "firstStatus": "pending",
+      "finalStatus": "ai",
+      "source": "local-neural",
+      "spawnToListenMs": 956,
+      "ballToReceiptMs": 20,
+      "ballToLineMs": 237,
+      "spawnToLineMs": 1193
+    }
+  ]
+}

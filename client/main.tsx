@@ -388,8 +388,8 @@ function App() {
               <p>
                 Rankings span matches. An early finish settles the partial over
                 and voids unplayed picks. Chat is AI moderated. Ask the Match
-                uses verified data. AI commentary can reuse wording for
-                equivalent outcomes.
+                uses verified data. A small local language model writes each new
+                line. If validation fails, you’ll see the score feed instead.
               </p>
             </>
           ) : user ? (

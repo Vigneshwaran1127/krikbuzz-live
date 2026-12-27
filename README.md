@@ -30,7 +30,7 @@ npm run build
 npm start
 ```
 
-Without an environment file the server binds to 127.0.0.1, stores data under `data/` and generates a temporary signing secret. To preserve sessions and enable AI, copy `.env.example` to `.env` once, configure a random persistent JWT secret and supply a free-tier Gemini key from [AI Studio](https://aistudio.google.com/apikey). Keep credentials local. No database installation or Atlas account is required. The database and indexes are created on first start. Run only one process per file.
+Without an environment file the server binds to 127.0.0.1, stores data under `data/` and generates a temporary signing secret. To preserve sessions and enable remote moderation, Ask assistance and recap selection, copy `.env.example` to `.env` once, configure a random persistent JWT secret and supply a free-tier Gemini key from [AI Studio](https://aistudio.google.com/apikey). Keep credentials local. No database installation or Atlas account is required. The database and indexes are created on first start. Run only one process per file.
 
 `npm run dev` builds the frontend once and watches the server. Rebuild after frontend edits. See [configuration and operational limits](DEPLOYMENT.md) for the production origin, optional administrator, backup and quota controls.
 
@@ -38,7 +38,7 @@ Without an environment file the server binds to 127.0.0.1, stores data under `da
 
 - React and TypeScript with Vite, Inter, Barlow Condensed, Lucide and responsive CSS. Local tab state keeps the public score and socket alive when switching panels.
 - Express 5, Zod, bcrypt, JWT, Helmet, native WebSocket frames via ws and SQLite transactions. One write commits a delivery, its score snapshot and any settlement together.
-- Gemini 3.1 Flash-Lite generates constrained commentary for equivalent outcomes, moderates chat and selects verified facts for answers and three-part innings recaps. A score-only fallback remains visible when AI is unavailable. Unmoderated chat fails closed.
+- A small local neural language model samples wording for each delivery. Phrases can repeat. A separate check verifies the outcome before the server inserts player names. A failed generation leaves an explicitly labeled score fallback. Gemini 3.1 Flash-Lite moderates chat and selects verified facts for answers and three-part recaps. Chat fails closed.
 - The offline shell shows a time-stamped stale score until synchronization. Speech recognition and Web Push depend on browser support, user consent and server configuration. Real device delivery remains unverified.
 
 ## Verify changes
@@ -50,15 +50,24 @@ npm test
 npm run build
 npm run browser
 npm run load
+npm run load -- --restarts --extended --detail
+npm run commentary
+npm run cold
 npm run secrets
 ```
 
-Browser tests use installed Chrome on Windows. On other platforms install Chromium with `npx playwright install chromium`. Playwright starts its own local fixture on port 4318. The load script starts its own disposable service unless supplied a URL. With the application already running, `npm run smoke` checks the public contract. `npm run gemini` explicitly spends up to five free-tier requests against fictional test inputs in a separate in-memory database. Normal automated tests have no provider cost.
+For the local development setting append `--dev-cadence` to the extended restart command. It reads only TICK_MS and requires 1800. Local elapsed times use monotonic clocks, with before/after IPC probes for each child. Raw wall-clock readings remain in the report. Remote runs use epoch timestamps. Only an authorized `--clock` run against the configured HTTPS origin tests calibrated public latency and its upper bound. Never use restart flags against a URL.
+
+Browser tests use installed Chrome on Windows. On other platforms install Chromium with `npx playwright install chromium`. Playwright owns an in-memory fixture on an ephemeral loopback port. Build first for the compiled restart and cold-start checks. The load script starts its own disposable service unless supplied a URL. With the application already running, `npm run smoke` checks the public contract. `npm run gemini` explicitly spends up to four free-tier requests against fictional test inputs in a separate in-memory database. Normal automated tests have no provider cost.
+
+## Local candidate, awaiting approval
+
+The source default is now 1.8 seconds. Explicit configuration wins, including the previous 2.5-second release setting. See [the local measurements](TEST_REPORT.md) and [release and rollback plan](DEPLOYMENT.md). Historical public tests below cover earlier code. A read-only VM check on 27 December confirmed a5ae796 still ran at 2.5 seconds. The candidate needs public verification after deployment.
 
 ## What we verified
 
 On 27 December, production checks covered the mandatory routes, role enforcement, fan actions, AI responses, responsive screens and a service restart. With 50 WSS connections and 10 reconnects, all clients recovered the full sequence. After the WebSocket update, all 2,463 live receipts across three external runs were under one second. The slowest estimate was 572 ms. [Measurements and limitations](TEST_REPORT.md) distinguish this from same-machine timings.
 
-Free Gemini capacity is shared. Equivalent outcomes reuse validated AI wording and chat pauses if moderation cannot run. The simulator uses simplified rules. Distributed Redis, physical device push and real microphone support have no production verification.
+Free Gemini capacity is shared. Earlier releases reused validated AI wording. Chat pauses if moderation cannot run. The simulator uses simplified rules. Distributed Redis, physical device push and real microphone support have no production verification.
 
 Keep .env, logs and database files private. Bearer tokens in browser storage are accessible to same-origin scripts. Avoid untrusted scripts, use TLS, set the exact public origin and review reverse-proxy settings. The automated checks reduce risk and do not certify security. The candidate must personally review the code and submit the final URLs.

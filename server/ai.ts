@@ -1,3 +1,4 @@
+import { LocalModel, type CommentaryModel } from "./commentary.js";
 import { z } from "zod";
 import { setTimeout as wait } from "node:timers/promises";
 import type { Config } from "./config.js";
@@ -8,7 +9,10 @@ import type { Ball, Card, Summary, Outcome } from "../shared/game.js";
 export interface Provider {
   generate: (prompt: string, schema: object) => Promise<unknown>;
 }
-export function gemini(c: Config): Provider | undefined {
+export function gemini(
+  c: Config,
+  shutdown?: AbortSignal,
+): Provider | undefined {
   if (!c.GEMINI_API_KEY) return;
   return {
     async generate(prompt, schema) {
@@ -18,7 +22,10 @@ export function gemini(c: Config): Provider | undefined {
           ":generateContent",
         {
           method: "POST",
-          signal: AbortSignal.timeout(c.AI_TIMEOUT_MS),
+          signal: AbortSignal.any([
+            AbortSignal.timeout(c.AI_TIMEOUT_MS),
+            ...(shutdown ? [shutdown] : []),
+          ]),
           headers: {
             "Content-Type": "application/json",
             "x-goog-api-key": c.GEMINI_API_KEY,
@@ -49,7 +56,7 @@ const moderation = z.strictObject({
   allowed: z.boolean(),
   reason: z.string().max(160),
 });
-const line = z.strictObject({ line: z.string().max(100) });
+
 const framing = z.strictObject({
   style: z.enum(["direct", "context"]),
   support: z.number().int().min(-1).max(4),
@@ -72,7 +79,7 @@ export function validLine(outcome: Outcome, value: string) {
     W: "BOWL (?:bowls BAT|dismisses BAT bowled)",
     Wd: "BOWL (?:sends down|bowls|delivers) a wide",
     Nb: "BOWL (?:sends down|bowls|delivers) a no-ball",
-    0: "(?:BAT scores no run off BOWL|BOWL (?:bowls|delivers) a dot ball to BAT)",
+    0: "(?:BAT (?:scores|gets) no run (?:off|against) BOWL|BOWL (?:bowls|delivers) a dot ball to BAT)",
     1: "",
     2: "",
     3: "",
@@ -89,13 +96,25 @@ export class Intelligence {
   failures = 0;
   cooldown = 0;
   closed = false;
-  busy = false;
+  private writing = false;
+  private summarizing = false;
+  private shutdown = new AbortController();
+  private provider?: Provider;
+  commentaryFailures = 0;
   constructor(
     private db: Store,
     private config: Config,
     private publish: (event: { type: string; [key: string]: unknown }) => void,
-    private provider = gemini(config),
-  ) {}
+    provider?: Provider,
+    private model: CommentaryModel = new LocalModel(),
+  ) {
+    this.provider = provider ?? gemini(config, this.shutdown.signal);
+  }
+  close() {
+    this.closed = true;
+    this.shutdown.abort();
+    this.model.close();
+  }
   get enabled() {
     return Boolean(this.provider);
   }
@@ -133,7 +152,10 @@ export class Intelligence {
             this.cooldown = Date.now() + (err.status === 429 ? 60000 : 300000);
             break;
           }
-          if (attempt < c.AI_RETRIES) await wait(300 * 2 ** attempt);
+          if (attempt < c.AI_RETRIES)
+            await wait(300 * 2 ** attempt, undefined, {
+              signal: this.shutdown.signal,
+            });
         }
       }
       throw Error("AI unavailable");
@@ -186,70 +208,62 @@ export class Intelligence {
       ai: !!style,
     };
   }
-  async phrase(b: Ball) {
-    const key = String(b.outcome);
-    const cached = this.db.rows<{ phrase: string }>(
-      "SELECT phrase FROM phrases WHERE outcome=?",
-      key,
-    )[0];
-    if (cached) return cached.phrase;
-    const instructions = b.isWicket
-      ? "BOWL (bowls BAT|dismisses BAT bowled)"
-      : b.extras
-        ? "BOWL (sends down|bowls|delivers) a " + b.extrasType
-        : !b.runs
-          ? "BAT scores no run off BOWL or BOWL (bowls|delivers) a dot ball to BAT"
-          : "BAT (scores|gets|takes|adds) " +
-            [
-              "",
-              "one run",
-              "two runs",
-              "three runs",
-              "four runs",
-              "",
-              "six runs",
-            ][b.runs] +
-            " (off|against|from) BOWL";
-    const result = await this.request(
-      "Write a short cricket commentary line for " +
-        JSON.stringify({
-          runs: b.runs,
-          wicket: b.wicketType,
-          extra: b.extrasType,
-        }) +
-        ". Keep literal BAT and BOWL tokens. Pick one word group per parenthesis, no pipes or brackets. End with . or ! Grammar: " +
-        instructions,
-      line,
-    );
-    if (!validLine(b.outcome, result.line))
-      throw Error("Unverified commentary");
-    if (!this.closed)
-      this.db.run(
-        "INSERT OR IGNORE INTO phrases VALUES(?,?)",
-        key,
-        result.line,
-      );
-    return result.line;
-  }
-  async annotate(b: Ball) {
-    const phrase = await this.phrase(b).catch(() => null);
-    if (this.closed) return;
-    if (phrase)
-      b.commentary = phrase.replace("BAT", b.batsman).replace("BOWL", b.bowler);
-    b.commentaryStatus = phrase ? "ai" : "fallback";
-    if (
-      this.db.run(
-        "UPDATE balls SET body=?,pending=0 WHERE matchId='demo' AND seq=? AND pending=1",
-        JSON.stringify(b),
-        b.seq,
-      ).changes
-    )
-      this.publish({
-        type: "commentary",
-        seq: b.seq,
-        commentary: b.commentary,
-        commentaryStatus: b.commentaryStatus,
+  private async annotate(balls: Ball[]) {
+    // Retry only unresolved positions once, without reordering the batch or
+    // delaying the score. Each sample is conditioned on one outcome only.
+    const phrases = new Map<number, string>();
+    for (let attempt = 0; attempt < 2 && !this.closed; attempt++) {
+      const pending = balls.filter((b) => !phrases.has(b.seq));
+      if (!pending.length) break;
+      let candidates: string[][];
+      try {
+        candidates = await this.model.generate(pending.map((b) => b.outcome));
+      } catch {
+        continue;
+      }
+      if (!Array.isArray(candidates) || candidates.length !== pending.length)
+        continue;
+      pending.forEach((b, i) => {
+        const options = candidates[i];
+        if (!Array.isArray(options)) return;
+        const phrase = options.find(
+          (v) =>
+            typeof v === "string" && v.length <= 100 && validLine(b.outcome, v),
+        );
+        if (phrase) phrases.set(b.seq, phrase);
       });
+    }
+    if (this.closed) return;
+    const events = this.db.transaction(() =>
+      balls.flatMap((b) => {
+        const phrase = phrases.get(b.seq);
+        if (phrase)
+          b.commentary = phrase
+            .replace("BAT", b.batsman)
+            .replace("BOWL", b.bowler);
+        else this.commentaryFailures++;
+        b.commentaryStatus = phrase ? "ai" : "fallback";
+        b.commentarySource = phrase ? "local-neural" : "score";
+        if (
+          !this.db.run(
+            "UPDATE balls SET body=?,pending=0 WHERE matchId='demo' AND seq=? AND pending=1",
+            JSON.stringify(b),
+            b.seq,
+          ).changes
+        )
+          return [];
+        return [
+          {
+            type: "commentary",
+            seq: b.seq,
+            commentary: b.commentary,
+            commentaryStatus: b.commentaryStatus,
+            commentarySource: b.commentarySource,
+          },
+        ];
+      }),
+    );
+    for (const event of events) this.publish(event);
   }
   async summarize(job: { cycleId: number; innings: number; stats: string }) {
     const lines = highlights(JSON.parse(job.stats) as Card);
@@ -278,24 +292,34 @@ export class Intelligence {
     this.publish({ type: "innings_summary", summary });
   }
   pump() {
-    if (this.busy || this.closed) return;
-    const balls = this.db.read<Ball>(
-      "SELECT body FROM balls WHERE pending=1 ORDER BY seq LIMIT 3",
-    );
+    if (this.closed) return;
+    if (!this.writing) {
+      const balls = this.db.read<Ball>(
+        "SELECT body FROM balls WHERE pending=1 ORDER BY seq LIMIT 16",
+      );
+      if (balls.length) {
+        this.writing = true;
+        void this.annotate(balls)
+          .catch(() => console.error("Commentary storage error"))
+          .finally(() => {
+            this.writing = false;
+          });
+      }
+    }
+    if (this.summarizing) return;
     const job = this.db.rows<{
       cycleId: number;
       innings: number;
       stats: string;
-    }>("SELECT * FROM summaries WHERE body IS NULL LIMIT 1")[0];
-    if (!balls.length && !job) return;
-    this.busy = true;
-    Promise.all([
-      ...balls.map((b) => this.annotate(b)),
-      job && this.summarize(job),
-    ])
-      .catch(() => console.error("AI worker storage error"))
+    }>(
+      "SELECT * FROM summaries WHERE body IS NULL ORDER BY cycleId,innings LIMIT 1",
+    )[0];
+    if (!job) return;
+    this.summarizing = true;
+    void this.summarize(job)
+      .catch(() => console.error("Summary storage error"))
       .finally(() => {
-        this.busy = false;
+        this.summarizing = false;
       });
   }
 }

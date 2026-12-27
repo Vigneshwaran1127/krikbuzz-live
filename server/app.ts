@@ -6,14 +6,14 @@ import express, {
 } from "express";
 import { createServer } from "node:http";
 
-import { randomBytes } from "node:crypto";
+import type { CommentaryModel } from "./commentary.js";
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
 import helmet from "helmet";
 import { z } from "zod";
 import { Store, Problem } from "./store.js";
 import { streams, cursor } from "./stream.js";
-import type { Config } from "./config.js";
+import { tickPeriod, type Config } from "./config.js";
 import { Intelligence, type Provider } from "./ai.js";
 import {
   draw,
@@ -61,10 +61,18 @@ const prediction = z.object({
   bucket: z.enum(buckets),
 });
 const fields = "id,name,email,role";
-export function createApp(c: Config, provider?: Provider) {
+export function createApp(
+  c: Config,
+  provider?: Provider,
+  model?: CommentaryModel,
+) {
   const db = new Store(c.DB_FILE, c.OVERS);
   const rounds = c.NODE_ENV === "test" ? 4 : 12;
-  const dummy = bcrypt.hashSync(randomBytes(24).toString("hex"), rounds);
+  let stopping = false;
+  // A missing account still pays the full bcrypt comparison cost. Neither
+  // comparison setup nor administrator rotation should delay the simulator.
+  const dummy = bcrypt.genSaltSync(rounds) + ".".repeat(31);
+  let adminReady: Promise<boolean> | undefined;
   if (c.ADMIN_EMAIL) {
     const existing = db.rows<User>(
       "SELECT " + fields + " FROM users WHERE email=?",
@@ -74,18 +82,35 @@ export function createApp(c: Config, provider?: Provider) {
       db.db.close();
       throw Error("Admin email belongs to an existing fan");
     }
+    // Reserve the address before accepting public signups. Never authenticate
+    // against a previous password during rotation or after a failed hash.
     db.run(
-      "INSERT INTO users(name,email,hash,role) VALUES('Match admin',?,?,'admin') ON CONFLICT(email) DO UPDATE SET hash=excluded.hash",
+      "INSERT OR IGNORE INTO users(name,email,hash,role) VALUES('Match admin',?,'!','admin')",
       c.ADMIN_EMAIL,
-      bcrypt.hashSync(c.ADMIN_PASSWORD, rounds),
     );
+    adminReady = bcrypt
+      .hash(c.ADMIN_PASSWORD, rounds)
+      .then((hash) => {
+        if (stopping) return false;
+        return (
+          db.run(
+            "UPDATE users SET hash=? WHERE email=? AND role='admin'",
+            hash,
+            c.ADMIN_EMAIL,
+          ).changes === 1
+        );
+      })
+      .catch(() => {
+        console.error("Administrator login unavailable");
+        return false;
+      });
   }
   const app = express(),
     server = createServer(app),
     hub = streams(server, db, c.PUBLIC_ORIGIN, c.TRUST_PROXY_HOPS),
     limits = new Limiter();
   const push = notifier(db, c);
-  const ai = new Intelligence(db, c, hub.publish, provider);
+  const ai = new Intelligence(db, c, hub.publish, provider, model);
   const ops = operations(c, db, ai, hub.count);
   let timer: NodeJS.Timeout | undefined;
   function tick(outcome: Outcome = draw()) {
@@ -110,18 +135,31 @@ export function createApp(c: Config, provider?: Provider) {
   const maintenance = setInterval(() => limits.clearOld(), 60000);
   const work = setInterval(() => ai.pump(), 500);
   function start() {
-    if (timer) return;
+    if (timer || stopping) return;
+    const last = db.match();
+    const period = tickPeriod(c);
+    // Recover the existing deadline once, then use a monotonic clock. A long
+    // outage earns one immediate real delivery, never fabricated catch-up balls.
+    const age = Math.max(0, Date.now() - last.updated);
+    let due = performance.now() + (last.seq ? Math.max(0, period - age) : 0);
     const advance = () => {
-      try {
-        tick();
-      } catch {
-        console.error(
-          "Simulator transaction failed, retrying on next interval",
-        );
+      if (stopping) return;
+      const now = performance.now();
+      if (now >= due) {
+        try {
+          tick();
+          due = now - due >= period ? now + period : due + period;
+        } catch {
+          console.error("Simulator transaction failed, retrying");
+          due = performance.now() + Math.min(200, period);
+        }
       }
+      timer = setTimeout(
+        advance,
+        Math.max(1, Math.ceil(due - performance.now())),
+      );
     };
     advance();
-    timer = setInterval(advance, c.TICK_MS);
     if (c.NODE_ENV === "production") ops.check();
   }
   function limit(key: string, max: number, ms: number) {
@@ -191,9 +229,11 @@ export function createApp(c: Config, provider?: Provider) {
     },
     express.json({ limit: "8kb", inflate: false }),
   );
+  function delayed(ageMs: number) {
+    return !!timer && ageMs > 3000;
+  }
   app.get("/api/health", (_req, res) => {
-    const m = db.match();
-    if (timer && Date.now() - m.updated > c.TICK_MS * 4)
+    if (delayed(Date.now() - db.match().updated))
       throw new Problem(503, "Feed delayed.");
     res.json({ status: "ok" });
   });
@@ -209,6 +249,7 @@ export function createApp(c: Config, provider?: Provider) {
         if (!/[a-zA-Z]/.test(password) || !/[0-9]/.test(password))
           throw new Problem(400, "Use both letters and numbers.");
         const hash = await bcrypt.hash(password, rounds);
+        if (res.destroyed) return;
         if (
           !db.run(
             "INSERT INTO users(name,email,hash) VALUES(?,?,?) ON CONFLICT(email) DO NOTHING",
@@ -219,6 +260,9 @@ export function createApp(c: Config, provider?: Provider) {
         )
           throw new Problem(409, "Email already registered.");
       }
+      if (adminReady && email === c.ADMIN_EMAIL && !(await adminReady))
+        throw new Problem(503, "Administrator login unavailable.");
+      if (res.destroyed) return;
       const row = db.rows<User & { hash: string }>(
         "SELECT " + fields + ",hash FROM users WHERE email=?",
         email,
@@ -351,6 +395,7 @@ export function createApp(c: Config, provider?: Provider) {
       .parse(req.body);
     limit("chat" + user.id, 5, 10000);
     await ai.moderate(text);
+    if (res.destroyed) return;
     const timestamp = Date.now(),
       id = Number(
         db.run(
@@ -383,12 +428,13 @@ export function createApp(c: Config, provider?: Provider) {
     res.json({ ball: tick(outcome) });
   });
   app.get(base + "/admin", guard, admin, (_req, res) => {
+    const metrics = ops.metrics();
     res.json({
-      ...ops.metrics(),
+      ...metrics,
       running: !!timer,
       active: ai.active,
       enabled: ai.enabled,
-      health: "ok",
+      health: delayed(metrics.ageMs) ? "delayed" : "ok",
     });
   });
   app.use("/api", () => {
@@ -435,14 +481,22 @@ export function createApp(c: Config, provider?: Provider) {
     tick,
     start,
     async close() {
-      clearInterval(timer);
+      stopping = true;
+      clearTimeout(timer);
       clearInterval(maintenance);
       clearInterval(work);
-      ai.closed = true;
+      ai.close();
       push.close();
       hub.close();
-      if (server.listening)
-        await new Promise<void>((resolve) => server.close(() => resolve()));
+      if (server.listening) {
+        // The simulator has stopped. An unfinished upload or a blocked replay
+        // must not hold the exclusive ledger until the HTTP request timeout.
+        const drained = new Promise<void>((resolve) =>
+          server.close(() => resolve()),
+        );
+        const cutoff = setTimeout(() => server.closeAllConnections(), 250);
+        await drained.finally(() => clearTimeout(cutoff));
+      }
       await ops.close();
       db.db.close();
     },

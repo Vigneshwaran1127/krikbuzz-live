@@ -26,6 +26,8 @@ test(
         const { delivery } = db.tick("Wd");
         hub.publish(delivery);
         hub.publish(delivery);
+        hub.publish({ type: "match_state", match: db.match() });
+        hub.publish({ type: "commentary", seq: delivery.seq });
       }
       return replay;
     };
@@ -33,11 +35,16 @@ test(
       "ws://127.0.0.1:" + addr.port + "/ws?matchId=demo&since=1",
     );
     const seq: number[] = [];
+    const order: string[] = [];
     try {
       await new Promise<void>((resolve, reject) => {
         ws.on("error", reject).on("message", (raw) => {
           const msg = JSON.parse(raw.toString());
           if (msg.type === "ball") seq.push(msg.seq);
+          else
+            order.push(
+              (msg.synced ? "synced" : msg.type) + " after " + seq.at(-1),
+            );
           if (msg.synced) resolve();
         });
       });
@@ -45,6 +52,11 @@ test(
         seq,
         Array.from({ length: 300 }, (_, i) => i + 2),
       );
+      assert.deepEqual(order, [
+        "match_state after 301",
+        "commentary after 301",
+        "synced after 301",
+      ]);
     } finally {
       ws.terminate();
       hub.close();

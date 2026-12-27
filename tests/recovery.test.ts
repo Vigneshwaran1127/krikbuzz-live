@@ -11,6 +11,42 @@ import { config } from "../server/config.js";
 import { randomBytes } from "node:crypto";
 import { setTimeout as wait } from "node:timers/promises";
 
+test("rotating an admin reserves the account and never accepts the previous password during startup", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "krik-admin-"));
+  const email = "staff@example.org";
+  const password = () => randomBytes(20).toString("hex") + "Z9";
+  const old = password(),
+    fresh = password();
+  const boot = (secret: string) =>
+    createApp(
+      config({
+        NODE_ENV: "test",
+        DB_FILE: join(dir, "test.sqlite"),
+        ADMIN_EMAIL: email,
+        ADMIN_PASSWORD: secret,
+      }),
+    );
+  let s = boot(old);
+  const login = (password: string) =>
+    request(s.app).post("/api/auth/login").send({ email, password });
+  try {
+    await login(old).expect(200);
+    await s.close();
+    s = boot(fresh);
+    await Promise.all([
+      login(old).expect(401),
+      login(fresh).expect(200),
+      request(s.app)
+        .post("/api/auth/signup")
+        .send({ email, name: "Fan", password: old })
+        .expect(409),
+    ]);
+  } finally {
+    await s.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("persistent auth, moderated chat and pending commentary survive a restart and replay", async () => {
   const dir = mkdtempSync(join(tmpdir(), "krik-recovery-"));
   const c = config({
@@ -24,7 +60,7 @@ test("persistent auth, moderated chat and pending commentary survive a restart a
       if (prompt.startsWith("Classify"))
         return { allowed: true, reason: "safe" };
       if (prompt.startsWith("Select")) return { indices: [0, 2, 3] };
-      return { line: "BAT scores four runs off BOWL." };
+      throw Error("Unexpected request");
     },
   };
   let service = createApp(c, provider);
@@ -53,9 +89,9 @@ test("persistent auth, moderated chat and pending commentary survive a restart a
       .set("Authorization", auth)
       .expect(200);
     service.ai.pump();
-    await wait(25);
-    service.ai.pump();
-    await wait(25);
+    assert.equal(service.db.balls(0, 1)[0].commentaryStatus, "pending");
+    for (let i = 0; i < 200 && service.ops.metrics().pending; i++)
+      await wait(25);
     assert.ok(service.db.balls(0, 6).every((b) => b.commentaryStatus === "ai"));
     assert.equal(service.db.summaries()[0].highlights.length, 3);
     service.server.listen(0, "127.0.0.1");
@@ -114,21 +150,24 @@ test("production origin, headers, request limits and invalid credentials are enf
   assert.throws(() => config({ NODE_ENV: "production", DB_FILE: ":memory:" }));
 });
 test("commentary provider can stall while delivery and statistics progress", async (t) => {
-  let release: (value: unknown) => void = () => {
-    throw Error("Provider never called");
-  };
-  const pending = new Promise<unknown>((resolve) => {
+  let release!: (lines: string[][]) => void;
+  const pending = new Promise<string[][]>((resolve) => {
     release = resolve;
   });
-  const service = createApp(config({ NODE_ENV: "test", DB_FILE: ":memory:" }), {
-    generate: () => pending,
-  });
+  const service = createApp(
+    config({ NODE_ENV: "test", DB_FILE: ":memory:" }),
+    undefined,
+    {
+      generate: () => pending,
+      close() {},
+    },
+  );
   t.after(() => service.close());
   const b = service.tick(4);
-  assert.equal(service.ai.active, 1);
   assert.equal(b.commentaryStatus, "pending");
   assert.equal(service.tick(1).seq, 2);
-  release({ line: "BAT adds four runs off BOWL." });
+  assert.equal(service.db.match().cards[0].runs, 5);
+  release([["BAT adds four runs off BOWL."]]);
   await wait(10);
   assert.equal(service.db.balls(0, 1)[0].commentaryStatus, "ai");
 });

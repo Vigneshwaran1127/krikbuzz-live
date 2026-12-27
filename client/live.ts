@@ -51,13 +51,13 @@ export function useLive() {
       state: Snapshot | undefined = saved<Snapshot>("score") ?? undefined,
       cursor = state?.match.seq ?? 0;
     // The snapshot is authoritative if storage writes were interrupted between frames.
-    if (saved<number>("cursor") !== cursor) state = undefined;
+    if (state && saved<number>("cursor") !== cursor) save("cursor", cursor);
     let generation = 0;
     function update(changes: Partial<Snapshot>, persist = false) {
       if (done || !state) return;
       state = { ...state, ...changes };
       set(state);
-      if (persist)
+      if (persist && state.match.seq === cursor)
         save("score", {
           ...state,
           chat: [],
@@ -110,17 +110,21 @@ export function useLive() {
           }
           break;
         case "commentary":
-          update({
-            balls: state.balls.map((b) =>
-              b.seq === e.seq
-                ? {
-                    ...b,
-                    commentary: e.commentary,
-                    commentaryStatus: e.commentaryStatus,
-                  }
-                : b,
-            ),
-          });
+          update(
+            {
+              balls: state.balls.map((b) =>
+                b.seq === e.seq
+                  ? {
+                      ...b,
+                      commentary: e.commentary,
+                      commentaryStatus: e.commentaryStatus,
+                      commentarySource: e.commentarySource,
+                    }
+                  : b,
+              ),
+            },
+            true,
+          );
           break;
         case "chat":
           if (!state.chat.some((m) => m.id === e.message.id))
@@ -160,7 +164,7 @@ export function useLive() {
       const id = ++generation;
       window.clearTimeout(timer);
       try {
-        if (!state || attempts === 6) {
+        if (!state) {
           const fresh = await api<Snapshot>(base);
           if (done || id !== generation || !navigator.onLine) return;
           state = fresh;

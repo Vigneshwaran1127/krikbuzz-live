@@ -17,6 +17,8 @@
     "test": "tsx --test tests/*.test.ts",
     "browser": "playwright test",
     "load": "tsx tests/load.ts",
+    "commentary": "tsx tests/commentary.ts",
+    "cold": "tsx tests/cold.ts",
     "format": "prettier --write ."
   },
   "dependencies": {

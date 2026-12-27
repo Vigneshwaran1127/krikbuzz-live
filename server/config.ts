@@ -11,7 +11,7 @@ export function config(env: NodeJS.ProcessEnv) {
         .default("development"),
       PORT: int(1, 65535, 3000),
       BIND_HOST: z.enum(["127.0.0.1", "0.0.0.0"]).optional(),
-      TICK_MS: int(200, 3000, 2500),
+      TICK_MS: int(200, 3000, 1800),
       OVERS: int(1, 20, 20),
       DB_FILE: z.string().min(1).default("data/krikbuzz.sqlite"),
       BACKUP_HOURS: int(0, 168, 24),
@@ -73,3 +73,5 @@ export function config(env: NodeJS.ProcessEnv) {
   return c;
 }
 export type Config = ReturnType<typeof config>;
+export const tickPeriod = (settings: Config) =>
+  Math.min(settings.TICK_MS, 2500);

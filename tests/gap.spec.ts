@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixture.js";
 test("one missing ball causes ordered REST recovery and duplicate suppression", async ({
   page,
 }) => {

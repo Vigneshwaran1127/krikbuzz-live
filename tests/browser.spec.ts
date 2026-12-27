@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixture.js";
 import { randomUUID } from "node:crypto";
 for (const width of [1440, 1024, 768, 390, 375, 320]) {
   test("responsive match centre at " + width, async ({ page }) => {

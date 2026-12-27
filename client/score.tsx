@@ -316,7 +316,9 @@ export function Feed({
             <small>
               {archive && "Match " + b.cycleId + " · Inn " + b.innings + " · "}
               {b.commentaryStatus === "ai"
-                ? "AI commentary"
+                ? b.commentarySource === "local-neural"
+                  ? "Local AI commentary"
+                  : "Gemini · may reuse wording"
                 : b.commentaryStatus === "pending"
                   ? "AI pending…"
                   : "Score feed · fallback"}

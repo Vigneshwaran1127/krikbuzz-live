@@ -20,8 +20,6 @@ const mock: Provider = {
     if (prompt.startsWith("Classify"))
       return { allowed: !prompt.includes("blocked"), reason: "reviewed" };
     if (prompt.startsWith("Select")) return { indices: [0, 3, 4] };
-    if (prompt.startsWith("Write"))
-      return { line: "BAT adds four runs off BOWL." };
     return { style: "direct", support: -1 };
   },
 };
@@ -108,7 +106,7 @@ test("normalized email, unique fan signup, hash, login, JWT enforcement, admin",
     .send({ outcome: 4 })
     .expect(200);
   assert.equal(ball.seq, 1);
-  assert.equal(db.balls(0, 1)[0].commentaryStatus, "ai");
+  assert.equal(db.balls(0, 1)[0].seq, ball.seq);
 });
 test("prediction race, invalid bucket, illegal first ball lock, scoring and rank", async (t) => {
   const { api, signup, db } = fixture(t),
@@ -178,7 +176,7 @@ test("AI outage fails closed while ask and live delivery stay available", async 
   assert.match(body.answer, /Aarav Nair with 6 runs/);
   assert.equal(body.ai, false);
   assert.equal(db.chat().length, 0);
-  assert.equal(db.balls(0, 1)[0].commentaryStatus, "fallback");
+  assert.equal(db.balls(0, 1)[0].totalRuns, 6);
 });
 test("unsupported questions and injection never reach the provider", async (t) => {
   const { api, ai } = fixture(t);

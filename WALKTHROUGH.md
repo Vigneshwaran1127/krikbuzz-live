@@ -4,43 +4,43 @@ Start with a single ball. A timer chooses its outcome. The cricket rules calcula
 
 ## Two-minute public demonstration
 
-1. Open [the live deployment](https://krikbuzz-live.129-153-124-89.sslip.io) in a fresh browser. Point to the simulated match label, sequence and changing scoreboard. Explain that the 2.5 s timer runs without a viewer.
+1. Open [the live deployment](https://krikbuzz-live.129-153-124-89.sslip.io) in a fresh browser. Point to the simulated match label, sequence and changing scoreboard. Explain that the timer runs without a viewer. The old release used 2.5 s and the local candidate defaults to 1.8 s.
 2. Pick a future over as a fan. Try locking it twice in the local test. Watch the standings update after settlement. Keep credentials off screen. Open Ask and compare the answer's sequence with that delivery.
 3. Disconnect temporarily. Explain the stale indicator, last applied cursor, high-water mark and catch-up barrier. Compare the [production load runs](TEST_REPORT.md) with the VM-local measurements. A replay's age includes offline time.
 4. Show [the service unit](ops/krikbuzz.service) and [backup code](server/ops.ts). The VM runs a single writer. A new release changes the code directory while the same protected SQLite file retains the current match, picks and AI budget. The restart test crossed a 3.24 s interval and kept all prior delivery IDs.
 
 ## Run the exercise
 
-Use Node 24.14+ and npm. From the project root run `npm ci`, `npm run build` and `npm start`. Visit [localhost:3000](http://localhost:3000). If an instance is already running, use that one. The service deliberately prevents a second owner of the same database. See [the environment table](DEPLOYMENT.md) for a private secret, Gemini key and optional admin seed. With no provider key, Ask still calculates facts, commentary shows fallback and chat is unavailable.
+Use Node 24.14+ and npm. From the project root run `npm ci`, `npm run build` and `npm start`. Visit [localhost:3000](http://localhost:3000). If an instance is already running, use that one. The service deliberately prevents a second owner of the same database. See [the environment table](DEPLOYMENT.md) for a private secret, Gemini key and optional admin seed. With no provider key, Ask still calculates facts, local commentary continues and chat is unavailable.
 
 Open a second terminal in the project and run `npm run smoke`. It compares live seq values with the HTTP replay. Then run `npm test`, `npm run browser` and `npm run load`. The latter two start disposable fixtures. Do not load-test an unrelated server. Run `npm run gemini` only against a confirmed free project with quota available. It makes real requests. Do not show environment files, browser storage tokens or request authorization headers on screen.
 
 ## Reading map
 
-| File                                                              | What to trace                                                                         |
-| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| package.json, package-lock.json                                   | Scripts, Node requirement and pinned dependency graph                                 |
-| tsconfig.json, tsconfig.server.json, eslint.config.js             | Shared strict checks and separate server compilation                                  |
-| vite.config.ts, index.html                                        | Build environment isolation, root element, manifest, client entry                     |
-| shared/game.ts                                                    | Match and ball types, scoring, strike, chase, prediction functions                    |
-| server/config.ts, server/main.ts                                  | Environment parsing, service creation, port binding and shutdown                      |
-| server/store.ts                                                   | Database schema, prepared statements, transactions, tick and predict                  |
-| server/app.ts                                                     | createApp, Express guards, Limiter, HTTP contract, simulator loop and broadcasts      |
-| server/stream.ts                                                  | Upgrade validation, room membership, high-water replay, heartbeat and pressure        |
-| server/facts.ts                                                   | Normalization, question patterns, best, highlights and facts                          |
-| server/ai.ts                                                      | Provider adapter, request limits, moderate, ask, phrase, annotate, summarize and pump |
-| server/push.ts                                                    | Endpoint allowlist, VAPID and wicket delivery                                         |
-| client/main.tsx                                                   | App, Dialog, Access, Admin, active panel, token and prediction refresh                |
-| client/live.ts                                                    | HTTP helper, persisted snapshot, useLive, retry, handle and apply                     |
-| client/score.tsx                                                  | Team crests, scoreboard, Players tables, full Scorecard and Feed history              |
-| client/fans.tsx                                                   | Predict, Ranks and Lounge state and actions                                           |
-| client/extras.tsx                                                 | User-initiated microphone and notification flows                                      |
-| client/style.css, public/                                         | Adaptive layout, fonts, icons, backdrop, manifest and service worker                  |
-| tests/game.test.ts, tests/api.test.ts                             | Seeded cricket invariants and HTTP contracts with Supertest                           |
-| tests/stream.test.ts, tests/recovery.test.ts, tests/push.test.ts  | Replay race, restart, provider delay and push behavior                                |
-| tests/fixture.ts, playwright.config.ts, tests/*.spec.ts           | Isolated local fixture, browser journeys, offline and gap injection                   |
-| tests/load.ts, tests/smoke.ts, tests/gemini.ts, tests/secrets.mjs | Fan-out, target verification, explicit real-provider check and credential scan        |
-| Dockerfile, .dockerignore, compose.yaml                           | Build allowlist, non-root service, local proxy port and persistent volume             |
+| File                                                              | What to trace                                                                    |
+| ----------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| package.json, package-lock.json                                   | Scripts, Node requirement and pinned dependency graph                            |
+| tsconfig.json, tsconfig.server.json, eslint.config.js             | Shared strict checks and separate server compilation                             |
+| vite.config.ts, index.html                                        | Build environment isolation, root element, manifest, client entry                |
+| shared/game.ts                                                    | Match and ball types, scoring, strike, chase, prediction functions               |
+| server/config.ts, server/main.ts                                  | Environment parsing, service creation, port binding and shutdown                 |
+| server/store.ts                                                   | Database schema, prepared statements, transactions, tick and predict             |
+| server/app.ts                                                     | createApp, Express guards, Limiter, HTTP contract, simulator loop and broadcasts |
+| server/stream.ts                                                  | Upgrade validation, room membership, high-water replay, heartbeat and pressure   |
+| server/facts.ts                                                   | Normalization, question patterns, best, highlights and facts                     |
+| server/ai.ts                                                      | Provider adapter, request limits, moderate, ask, annotate, summarize and pump    |
+| server/push.ts                                                    | Endpoint allowlist, VAPID and wicket delivery                                    |
+| client/main.tsx                                                   | App, Dialog, Access, Admin, active panel, token and prediction refresh           |
+| client/live.ts                                                    | HTTP helper, persisted snapshot, useLive, retry, handle and apply                |
+| client/score.tsx                                                  | Team crests, scoreboard, Players tables, full Scorecard and Feed history         |
+| client/fans.tsx                                                   | Predict, Ranks and Lounge state and actions                                      |
+| client/extras.tsx                                                 | User-initiated microphone and notification flows                                 |
+| client/style.css, public/                                         | Adaptive layout, fonts, icons, backdrop, manifest and service worker             |
+| tests/game.test.ts, tests/api.test.ts                             | Seeded cricket invariants and HTTP contracts with Supertest                      |
+| tests/stream.test.ts, tests/recovery.test.ts, tests/push.test.ts  | Replay race, restart, provider delay and push behavior                           |
+| tests/fixture.ts, playwright.config.ts, tests/*.spec.ts           | Isolated local fixture, browser journeys, offline and gap injection              |
+| tests/load.ts, tests/smoke.ts, tests/gemini.ts, tests/secrets.mjs | Fan-out, target verification, explicit real-provider check and credential scan   |
+| Dockerfile, .dockerignore, compose.yaml                           | Build allowlist, non-root service, local proxy port and persistent volume        |
 
 Read the [architecture diagrams](ARCHITECTURE.md) alongside the code. The HTTP examples and data shapes are in [API.md](API.md).
 
@@ -48,7 +48,7 @@ Read the [architecture diagrams](ARCHITECTURE.md) alongside the code. The HTTP e
 
 ### 1. Configuration and identity
 
-`config(env)` accepts environment strings, coerces bounded integers, validates the model and checks dependent settings. Invalid configuration stops startup. `createApp(c, provider?)` constructs a Store, HTTP server, socket rooms, limits, AI and optional push service. A test can inject a fake provider. Production uses the Gemini adapter. When listening succeeds, start immediately advances the simulator, then sets an interval.
+`config(env)` accepts environment strings, coerces bounded integers, validates the model and checks dependent settings. Invalid configuration stops startup. `createApp(c, provider?)` constructs a Store, HTTP server, socket rooms, limits, AI and optional push service. A test can inject a fake provider. Gemini handles moderation, Ask and summaries when configured. Commentary uses a local worker. On listen, the timer advances immediately for a new or overdue match, otherwise it resumes the persisted deadline.
 
 Think of a Zod object as a runtime version of a Java DTO validator. TypeScript alone cannot validate JSON from strangers. Signup trims and normalizes the email, validates name and password, hashes with bcrypt and inserts an account. A database uniqueness constraint is the final arbiter for concurrent signup. There is no user-supplied role in the insert. Login compares a supplied password with the stored salt and hash. A successful response carries a signed 12-hour JWT and public account fields. Passwords never appear in that result.
 
@@ -58,7 +58,7 @@ Think of a Zod object as a runtime version of a Java DTO validator. TypeScript a
 
 A Match has a public id, cycleId, seq, over limit, one or two cards, update time and result. A Card stores integer legal deliveries, players, strike indexes, runs, extras, wickets, current partnership, started over and over subtotal. A Ball freezes the event and post-delivery totals. It also remembers the pre-delivery batter and bowler. One event can end an innings, so the ball and the latest active card can legitimately refer to different innings.
 
-SQLite tables resemble MongoDB collections, but composite primary keys and SQL transactions do the consistency work. users has unique email. matches has one current JSON state. balls is the append history with a mutable commentary field. predictions stores one pick per user, match, cycle, innings and over. chat references users and stores only accepted messages. summaries freezes innings facts. phrases caches verified AI wording. calls records quota attempts. subscriptions holds opt-in push endpoints. Read the CREATE statements next to Store's constructor. The file lock prevents a competing owner. Indexed sequence range queries avoid reading unrelated history.
+SQLite tables resemble MongoDB collections, but composite primary keys and SQL transactions do the consistency work. users has unique email. matches has one current JSON state. balls is the append history with a mutable commentary field. predictions stores one pick per user, match, cycle, innings and over. chat references users and stores only accepted messages. summaries freezes innings facts. phrases is retained for older releases. calls records quota attempts. subscriptions holds opt-in push endpoints. Read the CREATE statements next to Store's constructor. The file lock prevents a competing owner. Indexed sequence range queries avoid reading unrelated history.
 
 ### 3. Cricket logic
 
@@ -95,7 +95,7 @@ For the sequence wide, 4, 1, 0, 6, 0, 1 the over scores 13 from six legal balls.
 
 Say this in your own words. The identifier is a match-wide integer that survives restarts and new cycles. A fan at 100 opens a socket with since=100. The server puts that peer in the demo room in replay mode before reading a committed high-water value, say 104. It sends 101–104 from ordered SQLite pages. A concurrent 105 is placed in the peer's buffer. The drain skips any seq already sent. Drain and the switch to direct mode share a synchronous event-loop turn. There is no query-to-subscribe gap.
 
-`useLive` keeps a locally applied cursor and a cached public card. It chains asynchronous frame handlers so a REST repair finishes first. When 108 follows 106 it asks for balls since 106, applies 107 and 108 and ignores the duplicate 108. It persists the cursor after applying the ball. If saved snapshot and cursor disagree on reload it fetches a fresh authoritative snapshot. The service tracks pongs and drops slow or broken peers. Retries use exponential delay and jitter. Transport can duplicate an event. Idempotent application and replay deliver the contiguous effect.
+`useLive` keeps a locally applied cursor and a cached public card. It chains asynchronous frame handlers so a REST repair finishes first. When 108 follows 106 it asks for balls since 106, applies 107 and 108 and ignores the duplicate 108. It persists the cursor after applying the ball. If saved snapshot and cursor disagree on reload it replays from the saved card. The service tracks pongs and drops slow or broken peers. Retries use exponential delay and jitter. Transport can duplicate an event. Idempotent application and replay deliver the contiguous effect.
 
 Demonstrate with tests/stream.test.ts injecting a live duplicate during paged replay and tests/gap.spec.ts intercepting a real browser socket. Explain why the standard WebSocket protocol itself has no durable catch-up.
 
@@ -105,19 +105,19 @@ Start with facts(question, match, last). It normalizes text and matches only sup
 
 The provider sees a supported question, the computed answer, known context and approved supporting facts. It chooses direct or contextual rendering and an optional fact index. Zod rejects invalid output. The service renders stored data, so a generated score cannot be injected. A failed model call still yields the verified answer and an ai=false flag. The response also carries the sequence at calculation time.
 
-`phrase` sends verified wicket, extra and run details and accepts a narrow sentence grammar. A four cannot be described as six. BAT and BOWL are replaced with the actual names after validation. Equal outcomes reuse AI wording. Results are marked AI, pending or fallback. `summarize` checks that three distinct references include the score. The UI shows a deterministic recap if the selection is invalid. None of these flows lets a model execute SQL.
+`language.ts` trains a small neural model and samples words conditioned on the ball outcome. `annotate` independently checks the exact run, wicket or extra grammar, then inserts the names for BAT and BOWL. A score template is shown pending generation or as a labeled fallback. `summarize` checks that three distinct references include the score. The UI shows a deterministic recap if the selection is invalid. None of these flows lets a model execute SQL.
 
 ### 8. Moderation, pressure and optional devices
 
 `Limiter.allow(key, max, window, now)` removes timestamps outside the rolling window and rejects when the remaining count already reaches max. For attempts at 0, 1, 2, 3 and 4 ms, a sixth at 9999 ms fails. At 10000 ms the first timestamp expires. Chat consumes a slot before moderation. A local rejection or negative AI result is 422. An unavailable classifier is 503. Only allowed text is inserted, broadcast and rendered as plain React text. Browser deduplication uses the message id.
 
-The worker queries pending jobs in small batches. Provider attempts are counted in SQLite before dispatch. Timeout, retry delay, cooldown and caps protect the subscription budget. Priority moderation still can run out of quota. The observed free allowance cannot fund a unique generation per delivery. Explain the grammar cache and its loss of variety honestly.
+The worker queries pending jobs in small batches. Provider attempts are counted in SQLite before dispatch. Timeout, retry delay, cooldown and caps protect the subscription budget. Priority moderation still can run out of quota. The observed free allowance cannot fund a unique generation per delivery. Local generation uses no remote quota. Show the limited training vocabulary and the separate grammar check.
 
 The service worker caches the public shell. The client saves the public scoreboard with chat and standings removed, and shows stale status until synchronized. Speech starts from a button, produces editable text and uses the existing Ask endpoint. Profile controls a Web Push subscription. Only a wicket calls the notification path. A 404 or 410 causes deletion of the expired endpoint. Voice and real device delivery need independent testing.
 
 ### 9. Competition question three — What breaks first at 100,000 fans?
 
-The configured room ceiling of 2,000 would reject connections first. The measured result is only 50 local clients. Beyond the cap consider file descriptors, per-socket buffers, TLS CPU, repeated JSON serialization and network egress. For illustration, a 4 KB update every 2.5 seconds for 100,000 fans would require about 160 MB/s before protocol overhead. That is an estimate, not an observation. A reconnect storm can dominate DB reads. Provider demand follows questions and chat even if commentary is cached.
+The configured room ceiling of 2,000 would reject connections first. The measured result is only 50 local clients. Beyond the cap consider file descriptors, per-socket buffers, TLS CPU, repeated JSON serialization and network egress. For illustration, a 4 KB update every 2.5 seconds for 100,000 fans would require about 160 MB/s before protocol overhead. That is an estimate, not an observation. A reconnect storm can dominate DB reads. Provider demand follows questions and chat and innings recaps.
 
 Future work would put gateways behind a WebSocket-aware load balancer and share a durable indexed ledger. One fenced owner would generate each match. Gateways could subscribe to Redis Pub/Sub while using the ledger for missed rows. Cache score snapshots, pre-encode shared messages, limit backlogs, distribute rate limits and monitor event-loop lag, commit time, send queues, reconnection spikes and cost. Do not run multiple copies against a shared SQLite volume. Redis alone does not fix durable replay.
 
@@ -175,7 +175,7 @@ Future work would put gateways behind a WebSocket-aware load balancer and share 
 33. **How are terminal partial overs handled?** Settle using actual runs. Remove later unstarted picks.
 34. **How is a double award avoided?** Settlement updates only NULL points and rank is a sum over those rows.
 35. **Why does the sixth message fail?** Five recent timestamps already occupy the sliding user window.
-36. **What happens when Gemini is offline?** Chat fails closed. Ask returns verified facts and the feed shows fallback text.
+36. **What happens when Gemini is offline?** Chat fails closed. Ask returns verified facts and recaps use deterministic highlights. Commentary has its own local worker and switches to labeled score text if both local attempts fail.
 37. **How do you handle prompt injection?** Restrict accepted questions, avoid executable model output, validate every response and render approved facts.
 38. **How do you prevent fabricated shot direction?** The commentary grammar permits only supplied event details and approved verbs.
 39. **How are calls bounded?** A concurrency cap, a bounded batch, rolling counters, timeouts, cooldown and retries limit provider traffic.

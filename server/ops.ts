@@ -9,7 +9,7 @@ import {
 } from "node:fs";
 import { dirname, join } from "node:path";
 import type { Store } from "./store.js";
-import type { Config } from "./config.js";
+import { tickPeriod, type Config } from "./config.js";
 import type { Intelligence } from "./ai.js";
 
 // Keep a single private, replaceable snapshot next to the ledger. The previous
@@ -44,6 +44,8 @@ export function operations(
     return {
       cycleId: m.cycleId,
       seq: m.seq,
+      configuredTickMs: c.TICK_MS,
+      tickMs: tickPeriod(c),
       ageMs: Date.now() - m.updated,
       clients: clients(),
       uptime: Math.round(process.uptime()),
@@ -54,6 +56,7 @@ export function operations(
       limits: { minute: c.AI_RPM, day: c.AI_DAILY },
       cooldownMs: Math.max(ai.cooldown - Date.now(), 0),
       failures: ai.failures,
+      commentaryFailures: ai.commentaryFailures,
       pending: store.rows<{ n: number }>(
         "SELECT count(*) AS n FROM balls WHERE pending=1",
       )[0].n,

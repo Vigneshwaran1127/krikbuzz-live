@@ -145,6 +145,7 @@ export function upcoming(m: Match) {
     : null;
 }
 export type CommentaryStatus = "pending" | "fallback" | "ai";
+export type CommentarySource = "local-neural" | "score";
 export function deliver(previous: Match, outcome: Outcome, now = Date.now()) {
   const m = previous.result
     ? initial(previous.limit, previous.cycleId + 1, previous.seq)
@@ -248,6 +249,7 @@ export function deliver(previous: Match, outcome: Outcome, now = Date.now()) {
     timestamp: now,
     commentary: bowler.name + " to " + batter.name + ", " + description + ".",
     commentaryStatus: "pending" as CommentaryStatus,
+    commentarySource: "score" as CommentarySource,
   };
   if (c.finished) {
     if (innings === 1) m.cards.push(card(1 - c.team));
